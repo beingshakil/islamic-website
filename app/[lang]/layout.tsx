@@ -1,5 +1,6 @@
 import '../globals.css';
 import { notFound } from 'next/navigation';
+import Script from 'next/script';
 import { Inter, Amiri } from 'next/font/google';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -49,15 +50,18 @@ export default async function RootLayout({
       <head>
         <link rel="icon" href="/favicon.ico" />
         <link rel="manifest" href="/manifest.json" />
+        <Script id="theme-init" strategy="beforeInteractive">
+          {`(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();`}
+        </Script>
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Deen" />
         <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossOrigin="anonymous" referrerPolicy="no-referrer" />
       </head>
-      <body className="bg-background dark:bg-[#061C14] text-charcoal dark:text-gray-100 font-sans antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen transition-colors duration-300 relative bg-cream-gradient dark:bg-none" suppressHydrationWarning>
+      <body className="bg-background dark:bg-[#0B0F0E] text-charcoal dark:text-[#F0F4F2] font-sans antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen transition-colors duration-300 relative bg-cream-gradient dark:bg-none" suppressHydrationWarning>
         {/* Subtle background pattern overlay */}
-        <div className="fixed inset-0 pointer-events-none opacity-[0.03] bg-[url('/pattern.svg')] bg-repeat z-0 mix-blend-multiply"></div>
+        <div className="fixed inset-0 pointer-events-none opacity-[0.03] dark:opacity-[0.04] bg-[url('/pattern.svg')] bg-repeat z-0 mix-blend-multiply dark:mix-blend-screen"></div>
         <JsonLd data={graph(organizationSchema(), websiteSchema(LOCALES[lang].hreflang))} />
         <div className="relative z-10 flex flex-col min-h-screen">
           <Navbar />

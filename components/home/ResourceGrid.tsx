@@ -56,12 +56,12 @@ export default function ResourceGrid() {
   );
 
   return (
-    <section className="py-16 relative bg-white/60 dark:bg-[#061C14]/50 border-y border-white/50 dark:border-primary-900/30">
+    <section className="py-16 relative bg-white/60 dark:bg-[#0E1311]/70 border-y border-white/50 dark:border-white/[0.06]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div>
-            <h2 className="text-3xl font-bold text-charcoal dark:text-white tracking-tight mb-2">Explore Resources</h2>
-            <p className="text-softgray dark:text-gray-400 text-base">Comprehensive tools for your daily spiritual journey.</p>
+            <h2 className="text-3xl font-bold text-charcoal dark:text-[#F0F4F2] tracking-tight mb-2">Explore Resources</h2>
+            <p className="text-softgray dark:text-[#9CAE9E] text-base">Comprehensive tools for your daily spiritual journey.</p>
           </div>
           
           <div className="relative w-full md:w-96">
@@ -73,7 +73,7 @@ export default function ResourceGrid() {
               placeholder="Search tools or resources..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white dark:bg-[#0A2B20] border border-gray-200 dark:border-primary-800 focus:border-primary-500 dark:focus:border-primary-400 focus:ring-4 focus:ring-primary-500/10 rounded-2xl py-3.5 pl-11 pr-4 text-sm text-charcoal dark:text-white placeholder-softgray outline-none transition-all shadow-sm"
+              className="w-full bg-white dark:bg-[#17201D] border border-gray-200 dark:border-white/[0.08] focus:border-primary-500 dark:focus:border-emerald-400/60 focus:ring-4 focus:ring-primary-500/10 rounded-2xl py-3.5 pl-11 pr-4 text-sm text-charcoal dark:text-[#F0F4F2] placeholder-softgray dark:placeholder-[#61736A] outline-none transition-all shadow-sm"
             />
             {searchTerm && (
               <button 
@@ -92,15 +92,15 @@ export default function ResourceGrid() {
               <Link 
                 key={item.href} 
                 href={item.href} 
-                className="group block bg-white dark:bg-[#0A2B20] shadow-sm dark:shadow-none border border-gray-100 dark:border-primary-800/50 rounded-2xl p-6 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:border-primary-200 dark:hover:border-primary-600 transition-all duration-300 transform hover:-translate-y-1"
+                className="group block bg-white dark:bg-[#121816] shadow-sm dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] border border-gray-100 dark:border-white/[0.08] rounded-2xl p-6 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:border-primary-200 dark:hover:border-emerald-400/30 dark:hover:bg-[#17201D] transition-all duration-300 transform hover:-translate-y-1"
               >
                 <div className="flex items-center gap-5">
-                  <div className="w-14 h-14 rounded-2xl bg-primary-50 dark:bg-primary-900/30 flex items-center justify-center text-primary-600 dark:text-primary-400 text-2xl group-hover:bg-primary-600 dark:group-hover:bg-primary-500 group-hover:text-white transition-colors duration-300 shadow-sm">
+                  <div className="w-14 h-14 rounded-2xl bg-primary-50 dark:bg-emerald-950/60 border border-transparent dark:border-emerald-500/20 flex items-center justify-center text-primary-600 dark:text-emerald-400 text-2xl group-hover:bg-primary-600 dark:group-hover:bg-emerald-500 group-hover:text-white dark:group-hover:text-[#0B0F0E] transition-colors duration-300 shadow-sm">
                     <i className={item.icon}></i>
                   </div>
                   <div>
-                    <h3 className="font-bold text-charcoal dark:text-white text-lg mb-1 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">{item.title}</h3>
-                    <p className="text-sm text-softgray dark:text-gray-400 font-medium">{item.subtitle}</p>
+                    <h3 className="font-bold text-charcoal dark:text-[#F0F4F2] text-lg mb-1 group-hover:text-primary-700 dark:group-hover:text-emerald-300 transition-colors">{item.title}</h3>
+                    <p className="text-sm text-softgray dark:text-[#9CAE9E] font-medium">{item.subtitle}</p>
                   </div>
                 </div>
               </Link>
