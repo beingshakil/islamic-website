@@ -26,7 +26,7 @@ export class RateLimitError extends Error {
   }
 }
 
-const STORAGE_PREFIX = 'prayer-times:';
+const STORAGE_PREFIX = 'prayer-times:v2:';
 const memory = new Map<string, any>();
 const inflight = new Map<string, Promise<any>>();
 
@@ -45,16 +45,18 @@ export const buildPrayerQuery = (q: PrayerQuery) => {
     params.set('city', q.city ?? '');
     params.set('country', q.country ?? '');
   }
-  params.set('school', q.school ?? '1');
-  params.set('method', q.method ?? '1');
-  params.set('tune', q.tune ?? '');
+  if (q.school) params.set('school', q.school);
+  if (q.method) params.set('method', q.method);
+  if (q.tune) params.set('tune', q.tune);
   return params.toString();
 };
 
 const readStored = (key: string) => {
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + key);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.timings && parsed?.timezone ? parsed : null;
   } catch {
     return null;
   }
@@ -62,11 +64,11 @@ const readStored = (key: string) => {
 
 const writeStored = (key: string, value: any) => {
   try {
-    // Drop entries from previous days so storage doesn't grow forever.
+    // Drop entries from previous days or older cache versions so storage stays fresh.
     const day = today();
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k?.startsWith(STORAGE_PREFIX) && !k.startsWith(`${STORAGE_PREFIX}${day}|`)) localStorage.removeItem(k);
+      if (k?.startsWith('prayer-times:') && !k.startsWith(`${STORAGE_PREFIX}${day}|`)) localStorage.removeItem(k);
     }
     localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
   } catch {
@@ -76,7 +78,7 @@ const writeStored = (key: string, value: any) => {
 
 /** Seed the cache with data already loaded elsewhere (e.g. server-rendered). */
 export const primePrayerCache = (q: PrayerQuery, data: any) => {
-  if (!data?.timings) return;
+  if (!data?.timings || !data?.timezone) return;
   const key = `${today()}|${buildPrayerQuery(q)}`;
   memory.set(key, data);
 };

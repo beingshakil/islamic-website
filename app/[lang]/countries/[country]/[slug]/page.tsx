@@ -9,7 +9,7 @@ import { pageMetadata } from '@/utils/seo';
 import { getPrayerTimes } from '@/utils/prayerServer';
 import { cityDescription, cityFaqs, cityTitle, WAQT_INFO, waqtDescription, waqtFaqs, waqtTitle } from '@/utils/prayerContent';
 import { breadcrumbSchema, cityPlaceSchema, faqSchema, graph, webPageSchema } from '@/utils/schema';
-import { DEFAULT_METHOD_LABEL } from '@/utils/site';
+import { getJuristicLabel, getMethodLabel } from '@/utils/prayerMethods';
 
 // Handles:
 //   /en/countries/bangladesh/prayer-times-dhaka  -> all prayer times for Dhaka
@@ -76,7 +76,13 @@ export default async function CountryLocationPage({ params }: { params: Params }
         { name: 'Prayer Times by Country', path: L(countriesPath()) },
         { name: `${cityName} Prayer Times`, path: cityPath },
       ]),
-      faqSchema(cityFaqs({ city: cityName, country: countryName, timings: data?.timings, methodName: DEFAULT_METHOD_LABEL, juristicName: 'Hanafi' })),
+      faqSchema(cityFaqs({
+        city: cityName,
+        country: countryName,
+        timings: data?.timings,
+        methodName: getMethodLabel(countryName),
+        juristicName: getJuristicLabel(countryName),
+      })),
     );
     return (
       <>

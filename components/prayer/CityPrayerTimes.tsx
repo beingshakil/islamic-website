@@ -11,29 +11,14 @@ import FaqList from '@/components/prayer/FaqList';
 import { formatTime } from '@/utils/time';
 import { cityPrayerTimesPath, fromSlug, toSlug, waqtTimePath } from '@/utils/routes';
 import { cityFaqs, PRAYERS, WAQT_INFO } from '@/utils/prayerContent';
-import { DEFAULT_METHOD } from '@/utils/site';
+import { getJuristicLabel, getMethodLabel } from '@/utils/prayerMethods';
 
 interface CityPrayerTimesProps {
   country: string; // slug, e.g. "bangladesh"
   city: string;    // slug, e.g. "dhaka"
-  /** Server-fetched times (default method), so they are in the initial HTML. */
+  /** Server-fetched times (country default method), so they are in the initial HTML. */
   initialData?: any;
 }
-
-const calculationMethods: Record<string, string> = {
-  '1': 'University of Islamic Sciences, Karachi',
-  '2': 'Islamic Society of North America (ISNA)',
-  '3': 'Muslim World League',
-  '4': 'Umm Al-Qura University, Makkah',
-  '5': 'Egyptian General Authority of Survey',
-  '7': 'Institute of Geophysics, University of Tehran',
-  '8': 'Gulf Region',
-  '9': 'Kuwait',
-  '10': 'Qatar',
-  '11': 'Majlis Ugama Islam Singapura, Singapore',
-  '12': 'Union Organization islamic de France',
-  '13': 'Diyanet İşleri Başkanlığı, Turkey',
-};
 
 const SCHEDULE = [
   { name: 'Fajr', icon: 'fa-regular fa-moon', prayer: true },
@@ -57,8 +42,8 @@ export default function CityPrayerTimes({ country, city, initialData }: CityPray
     country: countryName,
     city: cityName,
     timeFormat: '12',
-    juristicMethod: '1',
-    calculationMethod: '1',
+    juristicMethod: '',
+    calculationMethod: '',
     tune: ''
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -86,13 +71,19 @@ export default function CityPrayerTimes({ country, city, initialData }: CityPray
 
   const { data: prayerData, loading, error, retryIn, retry } = usePrayerTimes(
     settingsLoaded
-      ? { city: cityName, country: countryName, school: userSettings.juristicMethod, method: userSettings.calculationMethod, tune: userSettings.tune || '' }
+      ? {
+          city: cityName,
+          country: countryName,
+          school: userSettings.juristicMethod || undefined,
+          method: userSettings.calculationMethod || undefined,
+          tune: userSettings.tune || undefined,
+        }
       : null,
-    initialData ? { query: { city: cityName, country: countryName, ...DEFAULT_METHOD }, data: initialData } : null
+    initialData ? { query: { city: cityName, country: countryName }, data: initialData } : null
   );
 
-  const methodName = calculationMethods[userSettings.calculationMethod] || 'Karachi';
-  const juristicName = userSettings.juristicMethod === '1' ? 'Hanafi' : 'Standard (Shafi, Maliki, Hambali)';
+  const methodName = getMethodLabel(countryName, userSettings.calculationMethod);
+  const juristicName = getJuristicLabel(countryName, userSettings.juristicMethod);
   const t = (name: string) => (loading ? '...' : formatTime(prayerData?.timings?.[name] || '--:--', userSettings.timeFormat));
   const faqs = cityFaqs({ city: cityName, country: countryName, timings: prayerData?.timings, methodName, juristicName, timeFormat: userSettings.timeFormat });
 
@@ -161,7 +152,7 @@ export default function CityPrayerTimes({ country, city, initialData }: CityPray
               Today&apos;s Prayer Schedule in {cityName}
             </h2>
             <span suppressHydrationWarning className="text-sm text-softgray dark:text-gray-400 font-semibold bg-gray-50 dark:bg-[#061C14] px-3 py-1 rounded-lg border border-gray-100 dark:border-primary-900">
-              {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', ...(prayerData?.timezone ? { timeZone: prayerData.timezone } : {}) })}
             </span>
           </div>
 

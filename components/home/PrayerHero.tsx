@@ -3,6 +3,7 @@ import Link from '@/components/LocaleLink';
 import HijriDateLink from '@/components/HijriDateLink';
 import { formatTime } from '@/utils/time';
 import { cityPrayerTimesPath, waqtTimePath } from '@/utils/routes';
+import { getDefaultMethodForCountry, getTimePartsInZone } from '@/utils/prayerMethods';
 
 interface PrayerHeroProps {
   prayerData: any;
@@ -30,17 +31,41 @@ export default function PrayerHero({
   const calculateProgress = () => {
     if (!prayerData?.timings || !mounted) return '0%';
     
-    const now = new Date();
+    const { hour, minute, second } = getTimePartsInZone(prayerData.timezone);
+    const nowSeconds = hour * 3600 + minute * 60 + second;
     const [fH, fM] = prayerData.timings.Fajr.split(':');
     const [iH, iM] = prayerData.timings.Isha.split(':');
-    const start = new Date(now).setHours(parseInt(fH), parseInt(fM), 0, 0);
-    const end = new Date(now).setHours(parseInt(iH), parseInt(iM), 0, 0);
-    const progress = Math.min(Math.max(0, (now.getTime() - start) / (end - start)), 1);
+    const start = parseInt(fH, 10) * 3600 + parseInt(fM, 10) * 60;
+    const end = parseInt(iH, 10) * 3600 + parseInt(iM, 10) * 60;
+    if (end <= start) return '0%';
+    const progress = Math.min(Math.max(0, (nowSeconds - start) / (end - start)), 1);
     return `${progress * 100}%`;
   };
 
-  const countryName = userSettings.country || 'Bangladesh';
+  const formatLocalClock = (timezone?: string) => {
+    const opts: Intl.DateTimeFormatOptions = {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: userSettings.timeFormat !== '24',
+      ...(timezone ? { timeZone: timezone } : {}),
+    };
+    try {
+      return new Intl.DateTimeFormat([], opts).format(new Date());
+    } catch {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+  };
+
+  const countryName = prayerData?.country || userSettings.country || 'Bangladesh';
   const cityName = prayerData?.city || userSettings.city || 'Dhaka';
+  const backendMethod = typeof prayerData?.method === 'string'
+    ? prayerData.method
+    : prayerData?.method?.name;
+  const effectiveMethodId = userSettings.calculationMethod || getDefaultMethodForCountry(countryName).method;
+  const methodLabel = (!userSettings.calculationMethod && backendMethod)
+    ? backendMethod
+    : (calculationMethods[effectiveMethodId] || 'Muslim World League');
+  const methodDisplay = /method/i.test(methodLabel) ? methodLabel : `${methodLabel} Method`;
 
   return (
     <section id="prayer" className="relative py-12 lg:py-16">
@@ -87,26 +112,35 @@ export default function PrayerHero({
             <div className="bg-white dark:bg-[#0A2B20] rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none p-8 border border-gray-100 dark:border-primary-800/50 h-full flex flex-col justify-between relative overflow-hidden group hover:shadow-[0_8px_40px_rgb(0,0,0,0.08)] transition-all duration-500">
               <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary-50 dark:bg-primary-900/30 rounded-full blur-3xl opacity-60 group-hover:bg-primary-100 dark:group-hover:bg-primary-800/40 transition-colors duration-500 pointer-events-none"></div>
               
-              <div className="flex items-center gap-2.5 mb-6">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${timer.isGap ? 'bg-accent-400' : 'bg-primary-400'} opacity-75`}></span>
-                  <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${timer.isGap ? 'bg-accent-500' : 'bg-primary-500'}`}></span>
-                </span>
-                <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary-600 dark:text-primary-400">
-                  {timer.isGap ? 'Upcoming Prayer' : 'Current Prayer'}
-                </span>
+              <div className="flex items-center justify-between gap-2 mb-6">
+                <div className="flex items-center gap-2.5">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${timer.isGap ? 'bg-accent-400' : 'bg-primary-400'} opacity-75`}></span>
+                    <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${timer.isGap ? 'bg-accent-500' : 'bg-primary-500'}`}></span>
+                  </span>
+                  <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary-600 dark:text-primary-400">
+                    {timer.isGap ? 'Upcoming Prayer' : 'Current Prayer'}
+                  </span>
+                </div>
+                {!timer.isGap && timer.endTime && (
+                  <span className="text-xs font-semibold text-softgray dark:text-gray-400">
+                    Ends at {timer.endTime}
+                  </span>
+                )}
               </div>
               
               <p className="font-bold text-5xl mb-2 text-charcoal dark:text-white tracking-tight">
                 {timer.isGap ? timer.next : (timer.current || '...')}
               </p>
               <p className="text-softgray dark:text-gray-400 text-sm mb-8 font-medium">
-                {cityName}, {countryName} · Local time {mounted ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {cityName}, {countryName} · Local time {mounted ? formatLocalClock(prayerData?.timezone) : '--:--'}
               </p>
               
               <div className="bg-background dark:bg-[#061C14] rounded-2xl p-6 border border-gray-100/50 dark:border-primary-900/50 mb-6 relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-br from-transparent to-primary-50/30 dark:to-primary-900/20"></div>
-                <p className="text-xs text-softgray dark:text-gray-400 mb-2 uppercase tracking-widest font-bold relative z-10">Remaining Until {timer.next}</p>
+                <p className="text-xs text-softgray dark:text-gray-400 mb-2 uppercase tracking-widest font-bold relative z-10">
+                  {timer.isGap ? `${timer.next} starts in` : `Remaining Until ${timer.next}`}
+                </p>
                 <p className="font-sans text-4xl font-bold tracking-tight text-charcoal dark:text-white relative z-10">
                   {timer.remaining ? (
                     <>
@@ -135,7 +169,7 @@ export default function PrayerHero({
               <div className="flex items-center justify-between mb-8">
                 <h2 className="font-bold text-2xl text-charcoal dark:text-white tracking-tight">Today's Prayer Schedule</h2>
                 <span className="text-xs text-softgray dark:text-gray-400 font-semibold bg-gray-50 dark:bg-[#061C14] px-3 py-1.5 rounded-lg border border-gray-100 dark:border-primary-900">
-                  {prayerData?.city || 'Dhaka'} · {calculationMethods[userSettings.calculationMethod] || 'Karachi'} Method
+                  {prayerData?.city || 'Dhaka'} · {methodDisplay}
                 </span>
               </div>
               

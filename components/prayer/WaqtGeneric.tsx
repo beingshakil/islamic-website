@@ -11,8 +11,8 @@ export default function WaqtGeneric({ waqt }: { waqt: string }) {
     country: 'Bangladesh',
     city: 'Dhaka',
     timeFormat: '12',
-    juristicMethod: '1',
-    calculationMethod: '1',
+    juristicMethod: '',
+    calculationMethod: '',
     tune: ''
   });
 
@@ -48,9 +48,9 @@ export default function WaqtGeneric({ waqt }: { waqt: string }) {
         const json = await fetchPrayerTimes({
           city: userSettings.city,
           country: userSettings.country,
-          school: userSettings.juristicMethod,
-          method: userSettings.calculationMethod,
-          tune: userSettings.tune || '',
+          school: userSettings.juristicMethod || undefined,
+          method: userSettings.calculationMethod || undefined,
+          tune: userSettings.tune || undefined,
         });
         setPrayerData(json);
       } catch (error) {

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import HomeClient from './HomeClient';
 import JsonLd from '@/components/seo/JsonLd';
 import { DEFAULT_LOCALE, hasLocale, LOCALES, localizePath } from '@/utils/i18n';
@@ -41,12 +41,21 @@ async function getDailyContent() {
 async function getPrayerData(settings: any) {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL;
 
-  const { city, country, juristicMethod, calculationMethod, tune } = settings;
-  
-  const query = `city=${city}&country=${country}&school=${juristicMethod}&method=${calculationMethod}&tune=${tune || ''}`;
+  const { city, country, latitude, longitude, juristicMethod, calculationMethod, tune } = settings;
+  const params = new URLSearchParams();
+  if (latitude != null && longitude != null) {
+    params.set('latitude', String(latitude));
+    params.set('longitude', String(longitude));
+  } else {
+    params.set('city', city);
+    params.set('country', country);
+  }
+  if (juristicMethod) params.set('school', juristicMethod);
+  if (calculationMethod) params.set('method', calculationMethod);
+  if (tune) params.set('tune', tune);
   
   try {
-    const res = await fetch(`${apiUrl}/prayer-times?${query}`, { next: { revalidate: 3600 } });
+    const res = await fetch(`${apiUrl}/prayer-times?${params.toString()}`, { next: { revalidate: 3600 } });
     if (res.ok) return await res.json();
     return null;
   } catch (error) {
@@ -55,19 +64,30 @@ async function getPrayerData(settings: any) {
   }
 }
 
+function readHeader(h: Headers, name: string): string | undefined {
+  const val = h.get(name);
+  if (!val) return undefined;
+  try {
+    return decodeURIComponent(val);
+  } catch {
+    return val;
+  }
+}
+
 export default async function Home({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
   const locale = hasLocale(lang) ? lang : DEFAULT_LOCALE;
   const cookieStore = await cookies();
+  const headerStore = await headers();
   const settingsCookie = cookieStore.get('user-settings');
   
-  let userSettings = {
+  let userSettings: any = {
     locationType: 'auto',
     country: 'Bangladesh',
     city: 'Dhaka',
     timeFormat: '12',
-    juristicMethod: '1',
-    calculationMethod: '1',
+    juristicMethod: '',
+    calculationMethod: '',
     tune: ''
   };
 
@@ -76,6 +96,28 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
       userSettings = JSON.parse(settingsCookie.value);
     } catch (e) {
       console.error('Error parsing settings cookie');
+    }
+  }
+
+  let hasGeoHeader = false;
+  if (userSettings.locationType === 'auto') {
+    const geoCity = readHeader(headerStore, 'x-vercel-ip-city') || readHeader(headerStore, 'cf-ipcity');
+    const geoCountry = readHeader(headerStore, 'x-vercel-ip-country') || readHeader(headerStore, 'cf-ipcountry');
+    const geoLat = headerStore.get('x-vercel-ip-latitude') || headerStore.get('cf-iplatitude');
+    const geoLon = headerStore.get('x-vercel-ip-longitude') || headerStore.get('cf-iplongitude');
+
+    if (geoLat && geoLon && !Number.isNaN(Number(geoLat)) && !Number.isNaN(Number(geoLon))) {
+      userSettings = {
+        ...userSettings,
+        latitude: Math.round(Number(geoLat) * 100) / 100,
+        longitude: Math.round(Number(geoLon) * 100) / 100,
+        ...(geoCity ? { city: geoCity } : {}),
+        ...(geoCountry ? { country: geoCountry } : {}),
+      };
+      hasGeoHeader = true;
+    } else if (geoCity && geoCountry) {
+      userSettings = { ...userSettings, city: geoCity, country: geoCountry };
+      hasGeoHeader = true;
     }
   }
 
@@ -96,6 +138,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
       initialDua={dailyContent.duaData} 
       initialPrayerData={prayerData}
       initialSettings={userSettings}
+      hasGeoHeader={hasGeoHeader}
     />
     </>
   );
