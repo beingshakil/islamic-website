@@ -9,9 +9,9 @@ import { DEFAULT_LOCALE, hasLocale, LOCALES, localizePath } from '@/utils/i18n';
 import { pageMetadata } from '@/utils/seo';
 import { breadcrumbSchema, graph, webPageSchema } from '@/utils/schema';
 
-const TITLE = 'Hadith Collection – Sahih Bukhari, Muslim & Sunnah Books';
+const TITLE = 'Hadith Collection – 10 Sunnah Books & 452 Topics';
 const DESCRIPTION =
-  'Read authentic Hadith from Sahih al-Bukhari, Sahih Muslim, Abu Dawud, Tirmidhi, Nasai, Ibn Majah, Malik, and Nawawi in Arabic, English, and Bengali.';
+  'Read authentic Hadith from 10 major collections (Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai, Ibn Majah, Malik, Nawawi, Dehlawi, Qudsi) and 452 topics with explanations in Arabic, English, and Bengali.';
 
 export const revalidate = 3600;
 
@@ -50,7 +50,7 @@ async function getInitialHadithData() {
         next: { revalidate: 3600 },
         signal: AbortSignal.timeout(6000),
       }),
-      fetch(`${apiUrl}/hadiths/${encodeURIComponent(firstBook)}?section=1&page=1&limit=10`, {
+      fetch(`${apiUrl}/hadiths/${encodeURIComponent(firstBook)}?page=1&limit=12`, {
         next: { revalidate: 3600 },
         signal: AbortSignal.timeout(6000),
       }),

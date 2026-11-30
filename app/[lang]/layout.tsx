@@ -1,7 +1,7 @@
 import '../globals.css';
 import { notFound } from 'next/navigation';
 import Script from 'next/script';
-import { Inter, Amiri } from 'next/font/google';
+import { Inter, Amiri, Hind_Siliguri } from 'next/font/google';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import type { Metadata, Viewport } from 'next';
@@ -11,6 +11,7 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/utils/site';
 import { graph, organizationSchema, websiteSchema } from '@/utils/schema';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const hindSiliguri = Hind_Siliguri({ weight: ['400', '500', '600', '700'], subsets: ['bengali'], variable: '--font-hind-siliguri' });
 const amiri = Amiri({ weight: ['400', '700'], subsets: ['latin'], variable: '--font-amiri' });
 
 // Site-wide defaults; each page overrides title/description/canonical via utils/seo.ts.
@@ -46,7 +47,7 @@ export default async function RootLayout({
   if (!hasLocale(lang)) notFound();
 
   return (
-    <html lang={lang} dir={LOCALES[lang].dir} className={`scroll-smooth ${inter.variable} ${amiri.variable}`} suppressHydrationWarning>
+    <html lang={lang} dir={LOCALES[lang].dir} data-scroll-behavior="smooth" className={`scroll-smooth ${inter.variable} ${hindSiliguri.variable} ${amiri.variable}`} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" />
         <link rel="manifest" href="/manifest.json" />

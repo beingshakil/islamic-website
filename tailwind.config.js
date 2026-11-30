@@ -8,7 +8,8 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['var(--font-inter)', 'var(--font-hind-siliguri)', 'Inter', 'sans-serif'],
+        bengali: ['var(--font-hind-siliguri)', 'sans-serif'],
         arabic: ['var(--font-amiri)', 'Amiri', 'serif'],
       },
       colors: {

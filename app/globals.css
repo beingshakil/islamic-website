@@ -16,6 +16,49 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
+  .sleek-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(15, 61, 46, 0.2) transparent;
+  }
+
+  .sleek-scrollbar::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  .sleek-scrollbar::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  .sleek-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .sleek-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(15, 61, 46, 0.2);
+    border-radius: 9999px;
+  }
+
+  .sleek-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(15, 61, 46, 0.35);
+  }
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+.dark .sleek-scrollbar {
+  scrollbar-color: rgba(167, 196, 160, 0.22) transparent;
+}
+
+.dark .sleek-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(167, 196, 160, 0.22);
+}
+
+.dark .sleek-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 196, 160, 0.38);
 }
 
 @keyframes sky-float {
