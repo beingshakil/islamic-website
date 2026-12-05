@@ -2,6 +2,9 @@
 import { useState, useEffect } from 'react';
 import Link, { useLocale } from '@/components/LocaleLink';
 import HijriDateLink from '@/components/HijriDateLink';
+import DateSwitcher from '@/components/DateSwitcher';
+import { findCountryBySlug } from '@/utils/countries';
+import { apiDate, shortDate, todayIsoIn, weekday } from '@/utils/dates';
 import { localizePath } from '@/utils/i18n';
 import { useRouter } from 'next/navigation';
 import SettingsModal from '@/components/SettingsModal';
@@ -56,6 +59,8 @@ export default function WaqtDetail({ waqt, country, city, initialData }: WaqtDet
     tune: ''
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  // Day picked in the header (null = today); the FAQ below always describes today.
+  const [selectedIso, setSelectedIso] = useState<string | null>(null);
 
   const methodName = calculationMethods[userSettings.calculationMethod] || 'Karachi';
   const juristicName = userSettings.juristicMethod === '1' ? 'Hanafi' : 'Standard (Shafi, Maliki, Hambali)';
@@ -82,14 +87,20 @@ export default function WaqtDetail({ waqt, country, city, initialData }: WaqtDet
     }
   };
 
-  const { data: prayerData, loading, error, retryIn, retry } = usePrayerTimes(
-    settingsLoaded
-      ? { city: cityName, country: countryName, school: userSettings.juristicMethod, method: userSettings.calculationMethod, tune: userSettings.tune || '' }
-      : null,
+  const baseQuery = { city: cityName, country: countryName, school: userSettings.juristicMethod, method: userSettings.calculationMethod, tune: userSettings.tune || '' };
+  const { data: prayerData, loading: todayLoading, error: todayError, retryIn: todayRetryIn, retry: todayRetry } = usePrayerTimes(
+    settingsLoaded ? baseQuery : null,
     initialData ? { query: { city: cityName, country: countryName, ...DEFAULT_METHOD }, data: initialData } : null
   );
+  const day = usePrayerTimes(settingsLoaded && selectedIso ? { ...baseQuery, date: apiDate(selectedIso) } : null);
+  // The time card and the other-prayers list follow the picked day.
+  const { data: shownData, loading, error, retryIn, retry } = selectedIso
+    ? day
+    : { data: prayerData, loading: todayLoading, error: todayError, retryIn: todayRetryIn, retry: todayRetry };
+  const timezone = findCountryBySlug(country)?.timezone || prayerData?.timezone;
+  const when = selectedIso ? shortDate(selectedIso) : 'Today';
 
-  const { start, end } = waqtRange(waqt, prayerData?.timings, userSettings.timeFormat);
+  const { start, end } = waqtRange(waqt, shownData?.timings, userSettings.timeFormat);
   const faqs = waqtFaqs({ waqt, city: cityName, country: countryName, timings: prayerData?.timings, timeFormat: userSettings.timeFormat });
   const otherPrayers = PRAYERS.filter((p) => p !== waqt);
 
@@ -138,12 +149,10 @@ export default function WaqtDetail({ waqt, country, city, initialData }: WaqtDet
               <i className="fa-solid fa-pen-to-square text-[11px]"></i>
             </button>
             <span className="text-gray-300 dark:text-primary-800">|</span>
-            <span className="flex items-center gap-2">
-              <i className="fa-regular fa-calendar"></i> {prayerData?.readableDate || '...'}
-            </span>
+            <DateSwitcher country={countryName} value={selectedIso} onChange={setSelectedIso} timezone={timezone} />
             <span className="text-gray-300 dark:text-primary-800">|</span>
             <span className="flex items-center gap-2 text-primary-700 dark:text-primary-400">
-              <i className="fa-regular fa-moon"></i> <HijriDateLink country={countryName} fallback={prayerData?.hijriDate} />
+              <i className="fa-regular fa-moon"></i> <HijriDateLink country={countryName} iso={selectedIso} fallback={shownData?.hijriDate} />
             </span>
           </div>
         </div>
@@ -155,10 +164,10 @@ export default function WaqtDetail({ waqt, country, city, initialData }: WaqtDet
           <div className="flex items-center justify-between px-8 py-5 border-b border-gray-100 dark:border-primary-800/50 bg-white dark:bg-transparent">
             <h2 className="flex items-center gap-3 text-primary-700 dark:text-primary-400 font-bold text-base">
               <span className="w-1.5 h-5 bg-accent rounded-full" aria-hidden="true"></span>
-              Today&apos;s {waqtName} Time in {cityName}
+              {selectedIso ? `${waqtName} Time in ${cityName} · ${when}` : <>Today&apos;s {waqtName} Time in {cityName}</>}
             </h2>
             <span suppressHydrationWarning className="text-sm text-softgray dark:text-gray-400 font-semibold bg-gray-50 dark:bg-[#061C14] px-3 py-1 rounded-lg border border-gray-100 dark:border-primary-900">
-              {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
+              {weekday(selectedIso ?? todayIsoIn(timezone))}
             </span>
           </div>
 
@@ -200,7 +209,7 @@ export default function WaqtDetail({ waqt, country, city, initialData }: WaqtDet
       {/* 3. OTHER PRAYERS (internal links) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16">
         <h2 className="text-2xl font-bold text-charcoal dark:text-white tracking-tight text-center mb-8">
-          Other Prayer Times in {cityName} Today
+          Other Prayer Times in {cityName} {selectedIso ? `on ${when}` : 'Today'}
         </h2>
         <ul className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {otherPrayers.map((w) => (
@@ -211,7 +220,7 @@ export default function WaqtDetail({ waqt, country, city, initialData }: WaqtDet
               >
                 <span className="block text-sm text-softgray dark:text-gray-400 mb-1">{WAQT_INFO[w].name} time {cityName}</span>
                 <span className="block font-bold text-lg text-primary-700 dark:text-primary-400 group-hover:underline">
-                  {loading ? '...' : formatTime(prayerData?.timings?.[WAQT_INFO[w].name] ?? '--:--', userSettings.timeFormat)}
+                  {loading ? '...' : formatTime(shownData?.timings?.[WAQT_INFO[w].name] ?? '--:--', userSettings.timeFormat)}
                 </span>
               </Link>
             </li>

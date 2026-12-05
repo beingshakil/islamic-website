@@ -7,9 +7,9 @@ import { cityPrayerTimesPath, countriesPath, fromSlug, parseLocationSlug, waqtTi
 import { DEFAULT_LOCALE, hasLocale, LOCALES, localizePath } from '@/utils/i18n';
 import { pageMetadata } from '@/utils/seo';
 import { getPrayerTimes } from '@/utils/prayerServer';
+import { getCityLocation } from '@/utils/geo';
 import { cityDescription, cityFaqs, cityTitle, WAQT_INFO, waqtDescription, waqtFaqs, waqtTitle } from '@/utils/prayerContent';
 import { breadcrumbSchema, cityPlaceSchema, faqSchema, graph, webPageSchema } from '@/utils/schema';
-import { DEFAULT_METHOD_LABEL } from '@/utils/site';
 
 // Handles:
 //   /en/countries/bangladesh/prayer-times-dhaka  -> all prayer times for Dhaka
@@ -68,6 +68,7 @@ export default async function CountryLocationPage({ params }: { params: Params }
   const cityPath = L(cityPrayerTimesPath(countryName, cityName));
 
   if (route.kind === 'city') {
+    const location = await getCityLocation(cityName, countryName);
     const description = cityDescription(cityName, countryName, data?.timings);
     const schema = graph(
       webPageSchema({ path: cityPath, name: cityTitle(cityName), description, inLanguage, about: cityPlaceSchema(cityName, countryName) }),
@@ -76,12 +77,12 @@ export default async function CountryLocationPage({ params }: { params: Params }
         { name: 'Prayer Times by Country', path: L(countriesPath()) },
         { name: `${cityName} Prayer Times`, path: cityPath },
       ]),
-      faqSchema(cityFaqs({ city: cityName, country: countryName, timings: data?.timings, methodName: DEFAULT_METHOD_LABEL, juristicName: 'Hanafi' })),
+      faqSchema(cityFaqs({ city: cityName, timings: data?.timings })),
     );
     return (
       <>
         <JsonLd data={schema} />
-        <CityPrayerTimes country={country} city={route.citySlug} initialData={data} />
+        <CityPrayerTimes country={country} city={route.citySlug} initialData={data} location={location} />
       </>
     );
   }

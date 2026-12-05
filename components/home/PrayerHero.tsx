@@ -1,8 +1,14 @@
 import { useState, useEffect } from 'react';
 import Link from '@/components/LocaleLink';
 import HijriDateLink from '@/components/HijriDateLink';
+import DateSwitcher from '@/components/DateSwitcher';
+import { findCountryBySlug } from '@/utils/countries';
+import { shortDate } from '@/utils/dates';
 import { formatTime } from '@/utils/time';
-import { cityPrayerTimesPath, waqtTimePath } from '@/utils/routes';
+import { cityPrayerTimesPath, toSlug, waqtTimePath } from '@/utils/routes';
+
+/** Only the five prayers have their own pages. */
+const NON_PRAYER = ['Sunrise', 'Sunset'];
 
 interface PrayerHeroProps {
   prayerData: any;
@@ -11,6 +17,11 @@ interface PrayerHeroProps {
   currentDate: any;
   onOpenSettings: () => void;
   calculationMethods: Record<string, string>;
+  /** Day picked in the date control (null = today), and its times once loaded. */
+  selectedIso: string | null;
+  onDateChange: (iso: string | null) => void;
+  dayData?: any;
+  dayError?: string | null;
 }
 
 export default function PrayerHero({ 
@@ -19,7 +30,11 @@ export default function PrayerHero({
   timer, 
   currentDate, 
   onOpenSettings,
-  calculationMethods 
+  calculationMethods,
+  selectedIso,
+  onDateChange,
+  dayData,
+  dayError,
 }: PrayerHeroProps) {
   const [mounted, setMounted] = useState(false);
 
@@ -41,6 +56,10 @@ export default function PrayerHero({
 
   const countryName = userSettings.country || 'Bangladesh';
   const cityName = prayerData?.city || userSettings.city || 'Dhaka';
+  const timezone = findCountryBySlug(toSlug(countryName))?.timezone || prayerData?.timezone;
+  // Today shows live highlights; another day just lists that day's times.
+  const live = !selectedIso;
+  const schedule = live ? prayerData : dayData;
 
   return (
     <section id="prayer" className="relative py-12 lg:py-16">
@@ -67,14 +86,11 @@ export default function PrayerHero({
             </button>
           </div>
           <div className="flex flex-row flex-wrap items-center justify-center sm:justify-end gap-2 sm:gap-5 text-[11px] sm:text-sm">
-            <div className="flex items-center gap-1.5 sm:gap-2 text-softgray dark:text-gray-400">
-              <i className="fa-regular fa-calendar text-primary-400"></i>
-              <span className="font-medium text-charcoal dark:text-gray-200">{prayerData?.readableDate || currentDate.gregorian}</span>
-            </div>
+            <DateSwitcher country={countryName} value={selectedIso} onChange={onDateChange} timezone={timezone} className="font-medium text-charcoal dark:text-gray-200" />
             <span className="text-gray-300 dark:text-primary-800">|</span>
             <div className="flex items-center gap-1.5 sm:gap-2 text-softgray dark:text-gray-400">
               <i className="fa-regular fa-moon text-primary-400"></i>
-              <HijriDateLink country={countryName} fallback={prayerData?.hijriDate || currentDate.hijri} className="font-medium text-charcoal dark:text-gray-200" />
+              <HijriDateLink country={countryName} iso={selectedIso} fallback={(live ? prayerData : dayData)?.hijriDate || currentDate.hijri} className="font-medium text-charcoal dark:text-gray-200" />
             </div>
           </div>
         </div>
@@ -119,12 +135,18 @@ export default function PrayerHero({
               
               <div className="flex items-center justify-between text-sm pt-2">
                 <span className="text-softgray dark:text-gray-400 font-medium">Next: <span className="text-charcoal dark:text-white font-bold">{timer.next}</span></span>
-                <Link 
-                  href={waqtTimePath(timer.next || 'fajr', countryName, cityName)}
-                  className="text-softgray dark:text-gray-400 font-medium hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
-                >
-                  at <span className="text-charcoal dark:text-white font-bold">{timer.nextTime}</span>
-                </Link>
+                {NON_PRAYER.includes(timer.next) ? (
+                  <span className="text-softgray dark:text-gray-400 font-medium">
+                    at <span className="text-charcoal dark:text-white font-bold">{timer.nextTime}</span>
+                  </span>
+                ) : (
+                  <Link
+                    href={waqtTimePath(timer.next || 'fajr', countryName, cityName)}
+                    className="text-softgray dark:text-gray-400 font-medium hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                  >
+                    at <span className="text-charcoal dark:text-white font-bold">{timer.nextTime}</span>
+                  </Link>
+                )}
               </div>
             </div>
           </div>
@@ -133,20 +155,24 @@ export default function PrayerHero({
           <div className="lg:col-span-2">
             <div className="bg-white dark:bg-[#0A2B20] rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none p-8 border border-gray-100 dark:border-primary-800/50 h-full flex flex-col justify-between hover:shadow-[0_8px_40px_rgb(0,0,0,0.08)] transition-all duration-500">
               <div className="flex items-center justify-between mb-8">
-                <h2 className="font-bold text-2xl text-charcoal dark:text-white tracking-tight">Today's Prayer Schedule</h2>
+                <h2 className="font-bold text-2xl text-charcoal dark:text-white tracking-tight">
+                  {live ? "Today's Prayer Schedule" : `Prayer Schedule · ${shortDate(selectedIso)}`}
+                </h2>
                 <span className="text-xs text-softgray dark:text-gray-400 font-semibold bg-gray-50 dark:bg-[#061C14] px-3 py-1.5 rounded-lg border border-gray-100 dark:border-primary-900">
                   {prayerData?.city || 'Dhaka'} · {calculationMethods[userSettings.calculationMethod] || 'Karachi'} Method
                 </span>
               </div>
               
+              {dayError && <p className="mb-4 text-sm text-red-600 dark:text-red-400">{dayError}</p>}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4 mb-10">
                 {['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Sunset', 'Maghrib', 'Isha'].map((name) => {
-                  const isCurrent = timer.current === name;
-                  const isNext = timer.next === name;
-                  const isNonPrayer = ['Sunrise', 'Sunset'].includes(name);
-                  const time = prayerData?.timings?.[name] || '--:--';
-                  
-                  const iconMap: any = {
+                  const isPrayer = !NON_PRAYER.includes(name);
+                  const isCurrent = live && isPrayer && timer.current === name;
+                  const isNext = live && timer.isGap && timer.next === name;
+                  const raw = schedule?.timings?.[name];
+                  const time = raw ? formatTime(raw, userSettings.timeFormat) : (live ? '--:--' : '...');
+
+                  const iconMap: Record<string, string> = {
                     Fajr: 'fa-regular fa-moon',
                     Sunrise: 'fa-regular fa-sun',
                     Dhuhr: 'fa-solid fa-cloud-sun',
@@ -156,53 +182,68 @@ export default function PrayerHero({
                     Isha: 'fa-solid fa-star-and-crescent'
                   };
 
-                  let badge = null;
-                  if (isCurrent && !isNonPrayer) badge = "NOW";
-                  else if (isNext && timer.isGap) badge = "NEXT";
+                  const box = isCurrent
+                    ? 'bg-primary-700 dark:bg-primary-600 shadow-lg shadow-primary-700/20 transform scale-105 relative z-10'
+                    : isNext
+                      ? 'bg-white dark:bg-[#061C14] border-2 border-primary-500 dark:border-primary-400 relative z-10'
+                      : `bg-gray-50 dark:bg-[#061C14] border border-gray-100 dark:border-primary-900/50 ${isPrayer ? 'hover:bg-white dark:hover:bg-[#082218] hover:shadow-lg hover:shadow-primary-900/10 hover:border-primary-500 dark:hover:border-primary-400 transition-all duration-300' : ''}`;
+                  const iconBox = isCurrent
+                    ? 'bg-white/10 text-white backdrop-blur-sm'
+                    : isNext
+                      ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                      : 'bg-gray-50 dark:bg-primary-900/30 text-primary-400 group-hover:bg-primary-50 dark:group-hover:bg-primary-800/50 group-hover:text-primary-600 dark:group-hover:text-primary-300 transition-colors';
+                  const label = isCurrent
+                    ? 'text-primary-200'
+                    : isNext
+                      ? 'text-primary-600 dark:text-primary-400'
+                      : 'text-softgray dark:text-gray-400 group-hover:text-primary-600 dark:group-hover:text-primary-300 transition-colors';
 
-                  const linkHref = waqtTimePath(name, countryName, cityName);
-
-                  if (isCurrent || (isNext && timer.isGap)) {
-                    return (
-                      <Link key={name} href={linkHref} className={`rounded-2xl p-4 text-center cursor-pointer ${isCurrent && !isNonPrayer ? 'bg-primary-700 dark:bg-primary-600 shadow-lg shadow-primary-700/20 transform scale-105' : 'bg-white dark:bg-[#061C14] border-2 border-primary-500 dark:border-primary-400'} block relative z-10`}>
-                        <div className={`w-12 h-12 mx-auto mb-3 rounded-xl ${isCurrent && !isNonPrayer ? 'bg-white/10 text-white' : 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'} flex items-center justify-center backdrop-blur-sm`}>
-                          <i className={`${iconMap[name]} text-lg`}></i>
-                        </div>
-                        <p className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${isCurrent && !isNonPrayer ? 'text-primary-200' : 'text-primary-600 dark:text-primary-400'}`}>{name}</p>
-                        <p className={`font-bold text-base ${isCurrent && !isNonPrayer ? 'text-white' : 'text-charcoal dark:text-white'}`}>{formatTime(time, userSettings.timeFormat)}</p>
-                        {badge && <span className={`absolute -top-2.5 -right-2.5 ${isCurrent && !isNonPrayer ? 'bg-accent text-primary-900' : 'bg-primary-600 text-white'} text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full shadow-sm`}>{badge}</span>}
-                      </Link>
-                    );
-                  }
-
-                  return (
-                    <Link key={name} href={linkHref} className="group rounded-2xl p-4 text-center cursor-pointer bg-gray-50 dark:bg-[#061C14] border border-gray-100 dark:border-primary-900/50 hover:bg-white dark:hover:bg-[#082218] hover:shadow-lg hover:shadow-primary-900/10 hover:border-primary-500 dark:hover:border-primary-400 transition-all duration-300">
-                      <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-gray-50 dark:bg-primary-900/30 flex items-center justify-center text-primary-400 group-hover:bg-primary-50 dark:group-hover:bg-primary-800/50 group-hover:text-primary-600 dark:group-hover:text-primary-300 transition-colors">
+                  const body = (
+                    <>
+                      <div className={`w-12 h-12 mx-auto mb-3 rounded-xl flex items-center justify-center ${iconBox}`}>
                         <i className={`${iconMap[name]} text-lg`}></i>
                       </div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-softgray dark:text-gray-400 group-hover:text-primary-600 dark:group-hover:text-primary-300 mb-1 transition-colors">{name}</p>
-                      <p className="text-charcoal dark:text-white font-bold text-base">{formatTime(time, userSettings.timeFormat)}</p>
-                    </Link>
+                      <p className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${label}`}>{name}</p>
+                      <p className={`font-bold text-base ${isCurrent ? 'text-white' : 'text-charcoal dark:text-white'}`}>{time}</p>
+                      {(isCurrent || isNext) && (
+                        <span className={`absolute -top-2.5 -right-2.5 ${isCurrent ? 'bg-accent text-primary-900' : 'bg-primary-600 text-white'} text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full shadow-sm`}>
+                          {isCurrent ? 'NOW' : 'NEXT'}
+                        </span>
+                      )}
+                    </>
+                  );
+                  const cls = `group block rounded-2xl p-4 text-center ${box}`;
+
+                  // Sunrise and sunset are shown but have no page of their own.
+                  return isPrayer ? (
+                    <Link key={name} href={waqtTimePath(name, countryName, cityName)} className={`${cls} cursor-pointer`}>{body}</Link>
+                  ) : (
+                    <div key={name} className={cls}>{body}</div>
                   );
                 })}
               </div>
-              
-              {/* Day progress bar */}
-              <div>
-                <div className="flex items-center justify-between text-xs text-softgray dark:text-gray-400 mb-2.5 font-semibold">
-                  <span>Fajr {prayerData?.timings?.Fajr || '4:57 AM'}</span>
-                  <span className="text-charcoal dark:text-white font-bold">{timer.current} &larr; <span className="text-primary-600 dark:text-primary-400 ml-1">Now</span></span>
-                  <span>Isha {prayerData?.timings?.Isha || '7:52 PM'}</span>
+
+              {/* Day progress bar (today only) */}
+              {live ? (
+                <div>
+                  <div className="flex items-center justify-between text-xs text-softgray dark:text-gray-400 mb-2.5 font-semibold">
+                    <span>Fajr {prayerData?.timings?.Fajr || '--:--'}</span>
+                    <span className="text-charcoal dark:text-white font-bold">{timer.current} &larr; <span className="text-primary-600 dark:text-primary-400 ml-1">Now</span></span>
+                    <span>Isha {prayerData?.timings?.Isha || '--:--'}</span>
+                  </div>
+                  <div className="h-2 bg-gray-100 dark:bg-primary-900/50 rounded-full overflow-hidden shadow-inner">
+                    <div
+                      className="h-full bg-primary-500 rounded-full shadow-[0_0_10px_rgba(61,119,96,0.5)] transition-all duration-1000"
+                      style={{ width: calculateProgress() }}
+                    ></div>
+                  </div>
                 </div>
-                <div className="h-2 bg-gray-100 dark:bg-primary-900/50 rounded-full overflow-hidden shadow-inner">
-                  <div 
-                    className="h-full bg-primary-500 rounded-full shadow-[0_0_10px_rgba(61,119,96,0.5)] transition-all duration-1000" 
-                    style={{ 
-                      width: calculateProgress()
-                    }}
-                  ></div>
-                </div>
-              </div>
+              ) : (
+                <p className="text-xs text-softgray dark:text-gray-400 font-semibold">
+                  Showing prayer times for {shortDate(selectedIso)} in {cityName}.{' '}
+                  <button type="button" onClick={() => onDateChange(null)} className="text-primary-600 dark:text-primary-400 hover:underline">Back to today</button>
+                </p>
+              )}
             </div>
           </div>
         </div>

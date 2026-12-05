@@ -7,12 +7,20 @@ export interface PrayerData {
   city: string;
   date: string;
   readableDate: string;
+  /** IANA zone the API used for these times. */
+  timezone?: string;
   hijriDate: string;
   timings: Record<string, string>;
 }
 
-export async function getPrayerTimes(city: string, country: string): Promise<PrayerData | null> {
-  const params = new URLSearchParams({ city, country, ...DEFAULT_METHOD });
+export interface Coords { latitude: number; longitude: number }
+
+/** Query by coordinates when known: the API's own lookup of small places by name can be wrong. */
+const placeParams = (city: string, country: string, coords?: Coords | null) =>
+  coords ? { latitude: String(coords.latitude), longitude: String(coords.longitude) } : { city, country };
+
+export async function getPrayerTimes(city: string, country: string, coords?: Coords | null): Promise<PrayerData | null> {
+  const params = new URLSearchParams({ ...placeParams(city, country, coords), ...DEFAULT_METHOD });
   try {
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/prayer-times?${params}`, {
       next: { revalidate: 3600 },
@@ -21,6 +29,30 @@ export async function getPrayerTimes(city: string, country: string): Promise<Pra
     if (!res.ok) return null;
     const json = await res.json();
     return json?.timings ? json : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface MonthlyPrayerData {
+  city: string;
+  timezone?: string;
+  month: number;
+  year: number;
+  days: { day: number; readableDate: string; hijriDate: string; weekday: string; timings: Record<string, string> }[];
+}
+
+/** One Gregorian month of prayer times (default method). Past/future months don't change: cached a day. */
+export async function getMonthlyPrayerTimes(city: string, country: string, year: number, month: number, coords?: Coords | null): Promise<MonthlyPrayerData | null> {
+  const params = new URLSearchParams({ ...placeParams(city, country, coords), year: String(year), month: String(month), ...DEFAULT_METHOD });
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/prayer-times/monthly?${params}`, {
+      next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return Array.isArray(json?.days) ? json : null;
   } catch {
     return null;
   }

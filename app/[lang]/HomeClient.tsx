@@ -3,9 +3,11 @@ import { useState, useEffect } from 'react';
 import SettingsModal from '@/components/SettingsModal';
 import PrayerHero from '@/components/home/PrayerHero';
 import ResourceGrid from '@/components/home/ResourceGrid';
+import RamadanStrip from '@/components/home/RamadanStrip';
 import DailyInspiration from '@/components/home/DailyInspiration';
 import { formatTime } from '@/utils/time';
-import { fetchPrayerTimes, primePrayerCache, RateLimitError, type PrayerQuery } from '@/utils/prayerApi';
+import { fetchPrayerTimes, primePrayerCache, RateLimitError, usePrayerTimes, type PrayerQuery } from '@/utils/prayerApi';
+import { apiDate } from '@/utils/dates';
 
 interface HomeClientProps {
   initialHadith: any;
@@ -34,6 +36,9 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
     tune: ''
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  // Day picked in the hero's date control (null = today) and the place query in use.
+  const [selectedIso, setSelectedIso] = useState<string | null>(null);
+  const [activeQuery, setActiveQuery] = useState<PrayerQuery | null>(null);
 
   // The server already fetched prayer times for the saved city; reuse them instead of re-fetching.
   useState(() => {
@@ -205,6 +210,7 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
           }
         }
 
+        setActiveQuery(prayerQuery);
         const json = await fetchPrayerTimes(prayerQuery);
         setPrayerData(json);
 
@@ -248,6 +254,13 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
     fetchDailyContent();
   }, [initialHadith, initialDua]);
 
+  // Times for a picked day; today's data above keeps driving the live countdown.
+  const dayQuery: PrayerQuery = activeQuery ?? {
+    city: userSettings.city, country: userSettings.country,
+    school: userSettings.juristicMethod, method: userSettings.calculationMethod, tune: userSettings.tune || '',
+  };
+  const day = usePrayerTimes(selectedIso ? { ...dayQuery, date: apiDate(selectedIso) } : null);
+
   return (
     <>
       <SettingsModal 
@@ -265,9 +278,21 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
         currentDate={currentDate}
         onOpenSettings={() => setIsSettingsOpen(true)}
         calculationMethods={calculationMethods}
+        selectedIso={selectedIso}
+        onDateChange={setSelectedIso}
+        dayData={selectedIso && !day.loading ? day.data : null}
+        dayError={selectedIso ? (day.error || (day.retryIn > 0 ? 'The prayer times service is busy. Retrying shortly…' : null)) : null}
       />
 
-      <ResourceGrid />
+      <RamadanStrip
+        city={prayerData?.city || userSettings.city || 'Dhaka'}
+        country={prayerData?.country || userSettings.country || 'Bangladesh'}
+        timings={prayerData?.timings}
+        timezone={prayerData?.timezone}
+        timeFormat={userSettings.timeFormat}
+      />
+
+      <ResourceGrid city={prayerData?.city || userSettings.city || 'Dhaka'} />
 
       <DailyInspiration 
         hadithData={hadithData}

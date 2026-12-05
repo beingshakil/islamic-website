@@ -1,8 +1,31 @@
 "use client";
 import { useState } from 'react';
 import Link from '@/components/LocaleLink';
+import { ramadanCityPath, ramadanPath } from '@/utils/routes';
 
 const resources = [
+  {
+    href: ramadanPath(),
+    icon: 'fa-solid fa-moon',
+    title: 'Ramadan',
+    subtitle: 'Countdown, start date & key dates',
+    color: 'primary'
+  },
+  {
+    // Replaced with the visitor's city in the component.
+    href: 'sehri-iftar',
+    icon: 'fa-regular fa-clock',
+    title: 'Sehri & Iftar Time',
+    subtitle: 'Today & full Ramadan calendar',
+    color: 'primary'
+  },
+  {
+    href: '/countries',
+    icon: 'fa-solid fa-earth-asia',
+    title: 'Prayer Times by Country',
+    subtitle: 'Namaz times worldwide',
+    color: 'primary'
+  },
   {
     href: '/quran',
     icon: 'fa-solid fa-book-quran',
@@ -47,10 +70,12 @@ const resources = [
   }
 ];
 
-export default function ResourceGrid() {
+export default function ResourceGrid({ city = 'Dhaka' }: { city?: string }) {
   const [searchTerm, setSearchTerm] = useState('');
 
-  const filteredResources = resources.filter(res => 
+  const filteredResources = resources
+    .map((r) => (r.href === 'sehri-iftar' ? { ...r, href: ramadanCityPath(city), title: `Sehri & Iftar Time ${city}` } : r))
+    .filter(res => 
     res.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
     res.subtitle.toLowerCase().includes(searchTerm.toLowerCase())
   );

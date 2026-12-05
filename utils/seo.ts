@@ -75,5 +75,6 @@ export const INDEXABLE_STATIC_ROUTES: {
 }[] = [
   { path: '/', name: 'Prayer Times Today', summary: "Today's prayer times for the visitor's city with a live countdown to the next prayer.", priority: 1, changeFrequency: 'daily' },
   { path: '/calendar', name: 'Islamic Calendar', summary: 'Hijri calendar for the current Islamic year with Gregorian dates for every day, moon-sighting adjustment by country, and Ramadan/Eid dates.', priority: 0.9, changeFrequency: 'daily' },
+  { path: '/ramadan', name: 'Ramadan', summary: 'Countdown to Ramadan, expected first fast by country, today’s sehri and iftar times, key dates (Shab-e-Barat, last ten nights, Eid ul-Fitr), iftar dua and Ramadan hadith.', priority: 0.9, changeFrequency: 'daily' },
   { path: '/countries', name: 'Prayer Times by Country', summary: 'Directory of countries with their time zones; each links to that country\'s prayer timetable.', priority: 0.9, changeFrequency: 'weekly' },
 ];

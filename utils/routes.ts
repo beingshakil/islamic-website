@@ -6,7 +6,7 @@
 //   /countries/{country}/prayer-times-{city}   -> full daily schedule for a city
 //   /countries/{country}/{waqt}-time-{city}    -> single prayer (waqt) detail for a city
 
-export const WAQTS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'sunset', 'maghrib', 'isha'] as const;
+export const WAQTS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 export type Waqt = (typeof WAQTS)[number];
 
 const CITY_PREFIX = 'prayer-times-';
@@ -61,3 +61,17 @@ export const islamicDatePath = (country: string) => `/calendar/${toSlug(country)
 
 /** /calendar -> Islamic (Hijri) calendar with monthly view and key dates */
 export const calendarPath = () => '/calendar';
+
+/** /ramadan -> Ramadan countdown, start date by country, sehri/iftar times and key dates */
+export const ramadanPath = () => '/ramadan';
+
+const RAMADAN_CITY_PREFIX = 'iftar-sehri-time-';
+
+/** /ramadan/iftar-sehri-time-{city} -> today's sehri & iftar plus the Ramadan calendar for a city */
+export const ramadanCityPath = (city: string) => `/ramadan/${RAMADAN_CITY_PREFIX}${toSlug(city)}`;
+
+/** City slug from the last segment of /ramadan/{slug}, or null. */
+export const parseRamadanCitySlug = (slug: string) => {
+  const s = decodeURIComponent(slug).toLowerCase();
+  return s.startsWith(RAMADAN_CITY_PREFIX) && s.length > RAMADAN_CITY_PREFIX.length ? s.slice(RAMADAN_CITY_PREFIX.length) : null;
+};

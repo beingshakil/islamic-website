@@ -2,50 +2,32 @@
 import { useState, useEffect } from 'react';
 import Link, { useLocale } from '@/components/LocaleLink';
 import HijriDateLink from '@/components/HijriDateLink';
+import DateSwitcher from '@/components/DateSwitcher';
+import { apiDate, shortDate, todayIsoIn, weekday } from '@/utils/dates';
 import { localizePath } from '@/utils/i18n';
 import { useRouter } from 'next/navigation';
 import SettingsModal from '@/components/SettingsModal';
 import PrayerFetchStatus from '@/components/prayer/PrayerFetchStatus';
 import { usePrayerTimes } from '@/utils/prayerApi';
-import FaqList from '@/components/prayer/FaqList';
-import { formatTime } from '@/utils/time';
-import { cityPrayerTimesPath, fromSlug, toSlug, waqtTimePath } from '@/utils/routes';
-import { cityFaqs, PRAYERS, WAQT_INFO } from '@/utils/prayerContent';
+import CityPrayerInsights from '@/components/prayer/CityPrayerInsights';
+import PrayerSchedule from '@/components/prayer/PrayerSchedule';
+import { cityPrayerTimesPath, fromSlug, toSlug } from '@/utils/routes';
+import { CALCULATION_METHODS, cityFaqs } from '@/utils/prayerContent';
 import { DEFAULT_METHOD } from '@/utils/site';
+import { findCountryBySlug } from '@/utils/countries';
+import { islamicDate } from '@/utils/hijri';
+import type { CityLocation } from '@/utils/geo';
 
 interface CityPrayerTimesProps {
   country: string; // slug, e.g. "bangladesh"
   city: string;    // slug, e.g. "dhaka"
   /** Server-fetched times (default method), so they are in the initial HTML. */
   initialData?: any;
+  /** Server-fetched coordinates and time zone of the city (null if unknown). */
+  location?: CityLocation | null;
 }
 
-const calculationMethods: Record<string, string> = {
-  '1': 'University of Islamic Sciences, Karachi',
-  '2': 'Islamic Society of North America (ISNA)',
-  '3': 'Muslim World League',
-  '4': 'Umm Al-Qura University, Makkah',
-  '5': 'Egyptian General Authority of Survey',
-  '7': 'Institute of Geophysics, University of Tehran',
-  '8': 'Gulf Region',
-  '9': 'Kuwait',
-  '10': 'Qatar',
-  '11': 'Majlis Ugama Islam Singapura, Singapore',
-  '12': 'Union Organization islamic de France',
-  '13': 'Diyanet İşleri Başkanlığı, Turkey',
-};
-
-const SCHEDULE = [
-  { name: 'Fajr', icon: 'fa-regular fa-moon', prayer: true },
-  { name: 'Sunrise', icon: 'fa-regular fa-sun', prayer: false },
-  { name: 'Dhuhr', icon: 'fa-solid fa-cloud-sun', prayer: true },
-  { name: 'Asr', icon: 'fa-regular fa-sun', prayer: true },
-  { name: 'Sunset', icon: 'fa-solid fa-cloud-moon', prayer: false },
-  { name: 'Maghrib', icon: 'fa-solid fa-cloud-sun-rain', prayer: true },
-  { name: 'Isha', icon: 'fa-solid fa-star-and-crescent', prayer: true },
-];
-
-export default function CityPrayerTimes({ country, city, initialData }: CityPrayerTimesProps) {
+export default function CityPrayerTimes({ country, city, initialData, location }: CityPrayerTimesProps) {
   const router = useRouter();
   const locale = useLocale();
   const cityName = fromSlug(city);
@@ -62,6 +44,9 @@ export default function CityPrayerTimes({ country, city, initialData }: CityPray
     tune: ''
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  // Day picked in the header (null = today). Only the schedule follows it; the FAQ and
+  // summary below always describe today.
+  const [selectedIso, setSelectedIso] = useState<string | null>(null);
 
   // Load calculation preferences; the location always comes from the URL.
   useEffect(() => {
@@ -84,17 +69,30 @@ export default function CityPrayerTimes({ country, city, initialData }: CityPray
     }
   };
 
+  const baseQuery = { city: cityName, country: countryName, school: userSettings.juristicMethod, method: userSettings.calculationMethod, tune: userSettings.tune || '' };
   const { data: prayerData, loading, error, retryIn, retry } = usePrayerTimes(
-    settingsLoaded
-      ? { city: cityName, country: countryName, school: userSettings.juristicMethod, method: userSettings.calculationMethod, tune: userSettings.tune || '' }
-      : null,
+    settingsLoaded ? baseQuery : null,
     initialData ? { query: { city: cityName, country: countryName, ...DEFAULT_METHOD }, data: initialData } : null
   );
+  const day = usePrayerTimes(settingsLoaded && selectedIso ? { ...baseQuery, date: apiDate(selectedIso) } : null);
+  const shown = selectedIso
+    ? { data: day.data, loading: day.loading, error: day.error, retryIn: day.retryIn, retry: day.retry }
+    : { data: prayerData, loading, error, retryIn, retry };
 
-  const methodName = calculationMethods[userSettings.calculationMethod] || 'Karachi';
+  const methodName = CALCULATION_METHODS[userSettings.calculationMethod] || 'Karachi';
   const juristicName = userSettings.juristicMethod === '1' ? 'Hanafi' : 'Standard (Shafi, Maliki, Hambali)';
-  const t = (name: string) => (loading ? '...' : formatTime(prayerData?.timings?.[name] || '--:--', userSettings.timeFormat));
-  const faqs = cityFaqs({ city: cityName, country: countryName, timings: prayerData?.timings, methodName, juristicName, timeFormat: userSettings.timeFormat });
+  const faqs = cityFaqs({ city: cityName, timings: prayerData?.timings, timeFormat: userSettings.timeFormat });
+
+  // Values for the "Today's Islamic Prayer Times" summary.
+  const countryInfo = findCountryBySlug(country);
+  const timezone = location?.timezone || countryInfo?.timezone || prayerData?.timezone;
+  // Same Hijri date as the header link (country's moon-sighting adjustment); API date otherwise.
+  const hijriToday = countryInfo ? islamicDate(countryInfo.timezone, countryInfo.hijriAdjust) : null;
+  const hijri = hijriToday ? `${hijriToday.day} ${hijriToday.monthName} ${hijriToday.year}` : prayerData?.hijriDate;
+  const [dd, mm, yyyy] = String(prayerData?.date ?? '').split('-').map(Number);
+  const date = yyyy
+    ? new Date(Date.UTC(yyyy, mm - 1, dd)).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+    : undefined;
 
   return (
     <div className="bg-background dark:bg-[#061C14] min-h-screen pb-20 transition-colors duration-300">
@@ -141,12 +139,10 @@ export default function CityPrayerTimes({ country, city, initialData }: CityPray
               <i className="fa-solid fa-pen-to-square text-[11px]"></i>
             </button>
             <span className="text-gray-300 dark:text-primary-800">|</span>
-            <span className="flex items-center gap-2">
-              <i className="fa-regular fa-calendar"></i> {prayerData?.readableDate || '...'}
-            </span>
+            <DateSwitcher country={countryName} value={selectedIso} onChange={setSelectedIso} timezone={timezone} />
             <span className="text-gray-300 dark:text-primary-800">|</span>
             <span className="flex items-center gap-2 text-primary-700 dark:text-primary-400">
-              <i className="fa-regular fa-moon"></i> <HijriDateLink country={countryName} fallback={prayerData?.hijriDate} />
+              <i className="fa-regular fa-moon"></i> <HijriDateLink country={countryName} iso={selectedIso} fallback={shown.data?.hijriDate} />
             </span>
           </div>
         </div>
@@ -158,84 +154,48 @@ export default function CityPrayerTimes({ country, city, initialData }: CityPray
           <div className="flex items-center justify-between px-8 py-5 border-b border-gray-100 dark:border-primary-800/50">
             <h2 className="flex items-center gap-3 text-primary-700 dark:text-primary-400 font-bold text-base">
               <span className="w-1.5 h-5 bg-accent rounded-full" aria-hidden="true"></span>
-              Today&apos;s Prayer Schedule in {cityName}
+              {selectedIso ? `Prayer Schedule in ${cityName} · ${shortDate(selectedIso)}` : <>Today&apos;s Prayer Schedule in {cityName}</>}
             </h2>
             <span suppressHydrationWarning className="text-sm text-softgray dark:text-gray-400 font-semibold bg-gray-50 dark:bg-[#061C14] px-3 py-1 rounded-lg border border-gray-100 dark:border-primary-900">
-              {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
+              {weekday(selectedIso ?? todayIsoIn(timezone))}
             </span>
           </div>
 
-          {error || retryIn > 0 ? (
-            <PrayerFetchStatus error={error} retryIn={retryIn} onRetry={retry} />
+          {shown.error || shown.retryIn > 0 ? (
+            <PrayerFetchStatus error={shown.error} retryIn={shown.retryIn} onRetry={shown.retry} />
           ) : (
-            <ul className="divide-y divide-gray-100 dark:divide-primary-800/50">
-              {SCHEDULE.map(({ name, icon, prayer }) => (
-                <li key={name}>
-                  <Link
-                    href={waqtTimePath(name, countryName, cityName)}
-                    title={`${name} time in ${cityName} today`}
-                    className="flex items-center justify-between px-8 py-5 hover:bg-primary-50/40 dark:hover:bg-primary-900/20 transition-colors group"
-                  >
-                    <span className="flex items-center gap-4">
-                      <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${prayer ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400' : 'bg-gray-50 dark:bg-[#061C14] text-softgray dark:text-gray-500'}`}>
-                        <i className={icon}></i>
-                      </span>
-                      <span className={`font-bold text-lg ${prayer ? 'text-charcoal dark:text-white' : 'text-softgray dark:text-gray-400'} group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors`}>
-                        {name}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-4">
-                      <span className={`font-bold text-xl tracking-tight ${prayer ? 'text-primary-700 dark:text-primary-400' : 'text-softgray dark:text-gray-400'}`}>
-                        {t(name)}
-                      </span>
-                      <i className="fa-solid fa-chevron-right text-xs text-gray-300 dark:text-primary-700 group-hover:text-primary-500 transition-colors"></i>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <PrayerSchedule
+              city={cityName}
+              country={countryName}
+              timings={shown.loading ? null : shown.data?.timings}
+              timeFormat={userSettings.timeFormat}
+              timezone={timezone}
+              live={!selectedIso}
+            />
           )}
         </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-6">
-          <Link href="/countries" className="inline-flex items-center gap-2 text-primary-600 dark:text-primary-400 font-bold hover:underline">
-            <i className="fa-solid fa-earth-asia"></i> Prayer Times in Other Countries
-          </Link>
-          <Link href="/" className="inline-flex items-center gap-2 text-primary-600 dark:text-primary-400 font-bold hover:underline">
-            <i className="fa-solid fa-arrow-left"></i> Back to Dashboard
-          </Link>
-        </div>
       </section>
 
-      {/* 3. EACH PRAYER (internal links with keyword anchors) */}
+      {/* 3. FAQ + TODAY'S SUMMARY (per-city values in bold) */}
+      <CityPrayerInsights
+        city={cityName}
+        country={countryName}
+        timings={loading ? null : prayerData?.timings}
+        timeFormat={userSettings.timeFormat}
+        methodId={userSettings.calculationMethod}
+        faqs={faqs}
+        timezone={timezone}
+        location={location}
+        date={date}
+        hijri={hijri}
+      />
+
+      {/* 4. ABOUT */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16">
-        <h2 className="text-2xl font-bold text-charcoal dark:text-white tracking-tight text-center mb-8">
-          Namaz Times in {cityName} by Prayer
-        </h2>
-        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {PRAYERS.map((w) => (
-            <li key={w}>
-              <Link
-                href={waqtTimePath(w, countryName, cityName)}
-                className="block h-full bg-white dark:bg-[#0A2B20] border border-gray-100 dark:border-primary-800/50 rounded-2xl p-5 text-center hover:border-primary-300 dark:hover:border-primary-600 transition-colors group"
-              >
-                <span className="block text-sm text-softgray dark:text-gray-400 mb-1">{WAQT_INFO[w].name} time {cityName}</span>
-                <span className="block font-bold text-lg text-primary-700 dark:text-primary-400 group-hover:underline">{t(WAQT_INFO[w].name)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* 4. FAQ */}
-      <FaqList heading={`Prayer Times in ${cityName}: FAQs`} faqs={faqs} />
-
-      {/* 5. ABOUT */}
-      <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mt-16">
         <h2 className="text-2xl font-bold text-charcoal dark:text-white tracking-tight mb-4">
           About Salah Times in {cityName}, {countryName}
         </h2>
-        <div className="space-y-4 text-base text-charcoal dark:text-gray-300 leading-relaxed">
+        <div className="max-w-4xl space-y-4 text-base text-charcoal dark:text-gray-300 leading-relaxed">
           <p>
             Muslims in {cityName} pray five daily prayers (salah): Fajr before sunrise, Dhuhr after midday, Asr in the afternoon,
             Maghrib just after sunset and Isha at night. Because these times follow the position of the sun, the namaz and azan times

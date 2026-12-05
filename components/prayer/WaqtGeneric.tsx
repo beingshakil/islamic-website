@@ -2,7 +2,11 @@
 import { useState, useEffect } from 'react';
 import Link from '@/components/LocaleLink';
 import SettingsModal from '@/components/SettingsModal';
+import DateSwitcher from '@/components/DateSwitcher';
 import { fetchPrayerTimes } from '@/utils/prayerApi';
+import { findCountryBySlug } from '@/utils/countries';
+import { apiDate, shortDate, todayIsoIn, weekday } from '@/utils/dates';
+import { toSlug } from '@/utils/routes';
 
 export default function WaqtGeneric({ waqt }: { waqt: string }) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -19,6 +23,7 @@ export default function WaqtGeneric({ waqt }: { waqt: string }) {
   const [prayerData, setPrayerData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [selectedIso, setSelectedIso] = useState<string | null>(null); // null = today
 
   // Load settings from localStorage on mount
   useEffect(() => {
@@ -51,6 +56,7 @@ export default function WaqtGeneric({ waqt }: { waqt: string }) {
           school: userSettings.juristicMethod,
           method: userSettings.calculationMethod,
           tune: userSettings.tune || '',
+          ...(selectedIso ? { date: apiDate(selectedIso) } : {}),
         });
         setPrayerData(json);
       } catch (error) {
@@ -60,7 +66,9 @@ export default function WaqtGeneric({ waqt }: { waqt: string }) {
       }
     };
     loadPrayerTimes();
-  }, [settingsLoaded, userSettings.city, userSettings.country, userSettings.juristicMethod, userSettings.calculationMethod]);
+  }, [settingsLoaded, userSettings.city, userSettings.country, userSettings.juristicMethod, userSettings.calculationMethod, selectedIso]);
+
+  const timezone = findCountryBySlug(toSlug(userSettings.country || ''))?.timezone || prayerData?.timezone;
 
   const waqtName = waqt.charAt(0).toUpperCase() + waqt.slice(1);
 
@@ -161,9 +169,7 @@ export default function WaqtGeneric({ waqt }: { waqt: string }) {
               <i className="fa-solid fa-location-dot text-primary-500"></i> {userSettings.city}, {userSettings.country}
             </span>
             <span className="text-gray-300 dark:text-primary-800">|</span>
-            <span className="flex items-center gap-2">
-              <i className="fa-regular fa-calendar"></i> {prayerData?.readableDate || '...'}
-            </span>
+            <DateSwitcher country={userSettings.country} value={selectedIso} onChange={setSelectedIso} timezone={timezone} />
             <span className="text-gray-300 dark:text-primary-800">|</span>
             <span className="flex items-center gap-2 text-primary-700 dark:text-primary-400">
               <i className="fa-regular fa-moon"></i> {prayerData?.hijriDate || '...'}
@@ -180,9 +186,9 @@ export default function WaqtGeneric({ waqt }: { waqt: string }) {
           <div className="flex items-center justify-between px-8 py-5 border-b border-gray-100 dark:border-primary-800/50 bg-white dark:bg-transparent">
             <div className="flex items-center gap-3 text-primary-700 dark:text-primary-400 font-bold text-base">
               <div className="w-1.5 h-5 bg-accent rounded-full"></div>
-              Today's {waqtName} Time
+              {selectedIso ? `${waqtName} Time · ${shortDate(selectedIso)}` : `Today's ${waqtName} Time`}
             </div>
-            <span className="text-sm text-softgray dark:text-gray-400 font-semibold bg-gray-50 dark:bg-[#061C14] px-3 py-1 rounded-lg border border-gray-100 dark:border-primary-900">Thursday</span>
+            <span suppressHydrationWarning className="text-sm text-softgray dark:text-gray-400 font-semibold bg-gray-50 dark:bg-[#061C14] px-3 py-1 rounded-lg border border-gray-100 dark:border-primary-900">{weekday(selectedIso ?? todayIsoIn(timezone))}</span>
           </div>
           
           <div className="grid grid-cols-2 divide-x divide-gray-100 dark:divide-primary-800/50 p-8 md:p-12">

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { Inter, Amiri } from 'next/font/google';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import SmoothScroll from '@/components/SmoothScroll';
 import type { Metadata, Viewport } from 'next';
 import JsonLd from '@/components/seo/JsonLd';
 import { LOCALES, LOCALE_LIST, hasLocale } from '@/utils/i18n';
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#3D7760',
+  themeColor: '#4A8A6E',
 };
 
 export function generateStaticParams() {
@@ -45,7 +46,7 @@ export default async function RootLayout({
   if (!hasLocale(lang)) notFound();
 
   return (
-    <html lang={lang} dir={LOCALES[lang].dir} className={`scroll-smooth ${inter.variable} ${amiri.variable}`} suppressHydrationWarning>
+    <html lang={lang} dir={LOCALES[lang].dir} className={`${inter.variable} ${amiri.variable}`} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" />
         <link rel="manifest" href="/manifest.json" />
@@ -58,6 +59,7 @@ export default async function RootLayout({
       <body className="bg-background dark:bg-[#061C14] text-charcoal dark:text-gray-100 font-sans antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen transition-colors duration-300 relative bg-cream-gradient dark:bg-none" suppressHydrationWarning>
         {/* Subtle background pattern overlay */}
         <div className="fixed inset-0 pointer-events-none opacity-[0.03] bg-[url('/pattern.svg')] bg-repeat z-0 mix-blend-multiply"></div>
+        <SmoothScroll />
         <JsonLd data={graph(organizationSchema(), websiteSchema(LOCALES[lang].hreflang))} />
         <div className="relative z-10 flex flex-col min-h-screen">
           <Navbar />

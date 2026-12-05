@@ -9,7 +9,7 @@ interface DailyInspirationProps {
 export default function DailyInspiration({ hadithData, duaData, loading }: DailyInspirationProps) {
   return (
     <section className="py-20 relative bg-primary-50/20 dark:bg-transparent">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         <div className="text-center mb-12">
           <span className="inline-flex items-center gap-2 text-primary-600 dark:text-primary-400 text-xs font-bold uppercase tracking-[0.2em] mb-4">
@@ -19,7 +19,8 @@ export default function DailyInspiration({ hadithData, duaData, loading }: Daily
           <div className="w-24 h-1 bg-accent/40 dark:bg-accent/60 mx-auto mt-6 rounded-full"></div>
         </div>
         
-        <div className="bg-white dark:bg-[#0A2B20] rounded-[32px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none p-8 lg:p-12 relative border border-gray-100 dark:border-primary-800/50 overflow-hidden group">
+        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 flex flex-col justify-between bg-white dark:bg-[#0A2B20] rounded-[32px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none p-8 lg:p-12 relative border border-gray-100 dark:border-primary-800/50 overflow-hidden group">
           
           <div className="absolute top-0 right-0 w-64 h-64 bg-primary-50/50 dark:bg-primary-900/20 rounded-bl-full -z-0 opacity-50 pointer-events-none"></div>
           
@@ -86,9 +87,9 @@ export default function DailyInspiration({ hadithData, duaData, loading }: Daily
           </div>
         </div>
         
-        <div className="grid lg:grid-cols-2 gap-6 mt-12">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-6">
           {/* Hadith Mini Section */}
-          <div className="lg:col-span-1">
+          <div>
             <div className="bg-white dark:bg-[#0A2B20] rounded-3xl p-8 border border-gray-100 dark:border-primary-800/50 shadow-sm h-full hover:shadow-md transition-all duration-300 relative overflow-hidden group">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-900/30 flex items-center justify-center text-primary-600 dark:text-primary-400">
@@ -121,7 +122,7 @@ export default function DailyInspiration({ hadithData, duaData, loading }: Daily
           </div>
 
           {/* Daily Dua Section */}
-          <div className="lg:col-span-1">
+          <div>
             <div className="bg-white dark:bg-[#0A2B20] rounded-3xl p-8 border border-gray-100 dark:border-primary-800/50 shadow-sm h-full hover:shadow-md transition-all duration-300 relative overflow-hidden group">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-10 h-10 rounded-xl bg-accent-50 dark:bg-accent-900/10 flex items-center justify-center text-accent-600 dark:text-accent-400">
@@ -155,7 +156,8 @@ export default function DailyInspiration({ hadithData, duaData, loading }: Daily
             </div>
           </div>
         </div>
-        
+        </div>
+
       </div>
     </section>
   );

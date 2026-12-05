@@ -54,3 +54,53 @@ export const gmtOffset = (timezone: string, date = new Date()) => {
     return '';
   }
 };
+
+/**
+ * Major cities per country (largest first), for "Sehri & iftar time in {country}" lists and
+ * for finding the country of a city-only URL (/ramadan/iftar-sehri-time-{city}).
+ * Names must be spelled the way the prayer API recognizes them.
+ */
+export const MAJOR_CITIES: Record<string, string[]> = {
+  Bangladesh: ['Dhaka', 'Chittagong', 'Khulna', 'Rajshahi', 'Sylhet', 'Barisal', 'Rangpur', 'Mymensingh', 'Comilla', 'Narayanganj', 'Gazipur', "Cox's Bazar"],
+  India: ['New Delhi', 'Mumbai', 'Kolkata', 'Hyderabad', 'Bangalore', 'Chennai', 'Lucknow', 'Ahmedabad', 'Srinagar'],
+  Algeria: ['Algiers', 'Oran', 'Constantine', 'Annaba', 'Blida', 'Setif'],
+  Turkey: ['Istanbul', 'Ankara', 'Izmir', 'Bursa', 'Antalya', 'Konya'],
+  'Saudi Arabia': ['Makkah', 'Madinah', 'Riyadh', 'Jeddah', 'Dammam', 'Taif'],
+  Indonesia: ['Jakarta', 'Surabaya', 'Bandung', 'Medan', 'Semarang', 'Makassar'],
+  Pakistan: ['Islamabad', 'Karachi', 'Lahore', 'Faisalabad', 'Rawalpindi', 'Peshawar', 'Multan', 'Quetta'],
+  Malaysia: ['Kuala Lumpur', 'George Town', 'Johor Bahru', 'Ipoh', 'Kota Kinabalu', 'Kuching'],
+  'United States': ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Dallas', 'Detroit'],
+  'United Kingdom': ['London', 'Birmingham', 'Manchester', 'Bradford', 'Leeds', 'Glasgow'],
+  Mauritania: ['Nouakchott', 'Nouadhibou'],
+  'United Arab Emirates': ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Al Ain'],
+  Morocco: ['Rabat', 'Casablanca', 'Marrakesh', 'Fes', 'Tangier'],
+  Singapore: ['Singapore'],
+  France: ['Paris', 'Marseille', 'Lyon', 'Toulouse', 'Lille'],
+  Canada: ['Toronto', 'Montreal', 'Ottawa', 'Calgary', 'Vancouver', 'Edmonton'],
+  Syria: ['Damascus', 'Aleppo', 'Homs'],
+  Qatar: ['Doha', 'Al Rayyan'],
+  Kuwait: ['Kuwait City'],
+  Nigeria: ['Lagos', 'Abuja', 'Kano', 'Ibadan', 'Kaduna'],
+  Jordan: ['Amman', 'Zarqa', 'Irbid'],
+  Iraq: ['Baghdad', 'Basra', 'Mosul', 'Erbil', 'Najaf'],
+  Australia: ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide'],
+  Italy: ['Rome', 'Milan', 'Naples', 'Turin'],
+  Germany: ['Berlin', 'Hamburg', 'Munich', 'Cologne', 'Frankfurt'],
+};
+
+/** Major cities of a country, its default city first. */
+export const majorCities = (country: string) => {
+  const c = COUNTRIES.find((x) => x.name.toLowerCase() === country.toLowerCase());
+  const list = MAJOR_CITIES[c?.name ?? country] ?? [];
+  return c && !list.includes(c.city) ? [c.city, ...list] : list;
+};
+
+/** A listed city by slug ("chittagong" -> { city: 'Chittagong', country: 'Bangladesh' }). */
+export const findListedCity = (citySlug: string) => {
+  const slug = decodeURIComponent(citySlug).toLowerCase();
+  for (const c of COUNTRIES) {
+    const city = majorCities(c.name).find((name) => toSlug(name) === slug);
+    if (city) return { city, country: c.name };
+  }
+  return null;
+};

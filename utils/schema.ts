@@ -54,7 +54,8 @@ export const faqSchema = (faqs: { q: string; a: string }[]): Thing => ({
   mainEntity: faqs.map((f) => ({
     '@type': 'Question',
     name: f.q,
-    acceptedAnswer: { '@type': 'Answer', text: f.a },
+    // Answers may mark values as **bold** for display (see RichText); plain text here.
+    acceptedAnswer: { '@type': 'Answer', text: f.a.replace(/\*\*/g, '') },
   })),
 });
 

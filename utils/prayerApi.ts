@@ -17,6 +17,8 @@ export interface PrayerQuery {
   school?: string;
   method?: string;
   tune?: string;
+  /** A specific day as DD-MM-YYYY; omitted means today. */
+  date?: string;
 }
 
 export class RateLimitError extends Error {
@@ -48,6 +50,7 @@ export const buildPrayerQuery = (q: PrayerQuery) => {
   params.set('school', q.school ?? '1');
   params.set('method', q.method ?? '1');
   params.set('tune', q.tune ?? '');
+  if (q.date) params.set('date', q.date);
   return params.toString();
 };
 

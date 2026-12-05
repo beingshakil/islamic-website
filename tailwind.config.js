@@ -18,12 +18,12 @@ module.exports = {
           100: '#E1E9E4',
           200: '#C4D5CB',
           300: '#A7C4A0', // Soft sage green (Secondary)
-          400: '#6FA48C',
-          500: '#3D7760',
-          600: '#1F533E',
-          700: '#0F3D2E', // Deep emerald green (Primary)
-          800: '#0A2B20',
-          900: '#061C14',
+          400: '#76AD93',
+          500: '#4A8A6E',
+          600: '#2D6B51',
+          700: '#1F5641', // Emerald green (Primary)
+          800: '#174433',
+          900: '#0F3024',
         },
         accent: {
           light: '#DFCFAB',
@@ -40,7 +40,7 @@ module.exports = {
       backgroundImage: {
         'islamic-pattern': "url('/pattern.svg')",
         'cream-gradient': 'linear-gradient(135deg, #F8F6F1 0%, #FDFCF9 100%)',
-        'dark-green-gradient': 'linear-gradient(135deg, #0A2B20 0%, #0F3D2E 100%)',
+        'dark-green-gradient': 'linear-gradient(135deg, #174433 0%, #1F5641 100%)',
       }
     },
   },
