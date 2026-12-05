@@ -8,7 +8,7 @@ import { HIJRI_MONTHS, hijriOf, isoToDate } from '@/utils/hijri';
 import { localizePath } from '@/utils/i18n';
 import { fastingMinutes, longDuration } from '@/utils/ramadanCity';
 import { ramadanCityPath, toSlug } from '@/utils/routes';
-import { DEFAULT_METHOD } from '@/utils/site';
+import { getDefaultMethodForCountry } from '@/utils/prayerMethods';
 import { formatTime } from '@/utils/time';
 
 interface RamadanCityHeroProps {
@@ -34,9 +34,11 @@ const cacheByDay = new Map<string, Record<string, string>>();
 async function fetchDay(city: string, country: string, coords: RamadanCityHeroProps['coords'], iso: string) {
   const [y, m, d] = iso.split('-');
   const params = new URLSearchParams({
-    ...(coords ? { latitude: String(coords.latitude), longitude: String(coords.longitude) } : { city, country }),
+    // Same as the server: coordinates carry the country's default method, names let the API pick it.
+    ...(coords
+      ? { latitude: String(coords.latitude), longitude: String(coords.longitude), ...getDefaultMethodForCountry(country) }
+      : { city, country }),
     date: `${d}-${m}-${y}`,
-    ...DEFAULT_METHOD,
   });
   const key = params.toString();
   if (cacheByDay.has(key)) return cacheByDay.get(key)!;

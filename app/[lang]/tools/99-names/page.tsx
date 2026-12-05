@@ -1,14 +1,55 @@
 import type { Metadata } from 'next';
-import ComingSoon from '@/components/ComingSoon';
-import { comingSoonMetadata } from '@/utils/seo';
+import AsmaUlHusnaClient, { type AllahName } from '@/components/tools/AsmaUlHusnaClient';
+import JsonLd from '@/components/seo/JsonLd';
+import { DEFAULT_LOCALE, hasLocale, LOCALES, localizePath } from '@/utils/i18n';
+import { pageMetadata } from '@/utils/seo';
+import { breadcrumbSchema, graph, webPageSchema } from '@/utils/schema';
 
-// Not built yet: titled, but noindex and excluded from the sitemap (see utils/sitemap.ts).
-// When this page has real content, replace comingSoonMetadata with pageMetadata and add it to the sitemap.
+const TITLE = '99 Names of Allah (Asma ul Husna) – Arabic, English & Bengali';
+const DESCRIPTION =
+  'Read and reflect on the 99 Beautiful Names of Allah (Asma ul Husna) with Arabic calligraphy, transliteration, English and Bengali meanings.';
+
+export const revalidate = 86400;
+
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
-  const p = await params;
-  return comingSoonMetadata(p.lang, `/tools/99-names`, '99 Names of Allah');
+  const { lang } = await params;
+  return pageMetadata({ lang, path: '/tools/99-names', title: TITLE, description: DESCRIPTION });
 }
 
-export default function Page() {
-  return <ComingSoon title="99 Names of Allah" />;
+async function getAllNames(): Promise<AllahName[]> {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!apiUrl) return [];
+  try {
+    const res = await fetch(`${apiUrl}/99-names`, {
+      next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.names) ? json.names : [];
+  } catch {
+    return [];
+  }
+}
+
+export default async function AsmaUlHusnaPage({ params }: { params: Promise<{ lang: string }> }) {
+  const { lang } = await params;
+  const locale = hasLocale(lang) ? lang : DEFAULT_LOCALE;
+  const L = (p: string) => localizePath(locale, p);
+  const names = await getAllNames();
+
+  const schema = graph(
+    webPageSchema({ path: L('/tools/99-names'), name: TITLE, description: DESCRIPTION, inLanguage: LOCALES[locale].hreflang }),
+    breadcrumbSchema([
+      { name: 'Home', path: L('/') },
+      { name: '99 Names of Allah', path: L('/tools/99-names') },
+    ])
+  );
+
+  return (
+    <>
+      <JsonLd data={schema} />
+      <AsmaUlHusnaClient initialNames={names} />
+    </>
+  );
 }

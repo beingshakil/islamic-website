@@ -20,21 +20,21 @@ export default function DailyInspiration({ hadithData, duaData, loading }: Daily
         </div>
         
         <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 flex flex-col justify-between bg-white dark:bg-[#0A2B20] rounded-[32px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none p-8 lg:p-12 relative border border-gray-100 dark:border-primary-800/50 overflow-hidden group">
+        <div className="lg:col-span-2 flex flex-col justify-between bg-white dark:bg-[#121816] rounded-[32px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-8 lg:p-12 relative border border-gray-100 dark:border-white/[0.08] overflow-hidden group">
           
-          <div className="absolute top-0 right-0 w-64 h-64 bg-primary-50/50 dark:bg-primary-900/20 rounded-bl-full -z-0 opacity-50 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 w-64 h-64 bg-primary-50/50 dark:bg-emerald-500/[0.04] rounded-bl-full -z-0 opacity-50 pointer-events-none"></div>
           
           <div className="flex items-center gap-3 mb-8 relative z-10">
-            <span className="inline-flex items-center gap-2 bg-primary-50 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300 text-xs font-bold px-4 py-1.5 rounded-full border border-primary-100 dark:border-primary-800">
+            <span className="inline-flex items-center gap-2 bg-primary-50 dark:bg-emerald-950/60 text-primary-700 dark:text-emerald-300 text-xs font-bold px-4 py-1.5 rounded-full border border-primary-100 dark:border-emerald-500/20">
               <i className="fa-regular fa-bookmark"></i> Hadith
             </span>
-            <span className="text-softgray dark:text-gray-400 text-xs font-bold uppercase tracking-wider">
+            <span className="text-softgray dark:text-[#9CAE9E] text-xs font-bold uppercase tracking-wider">
               {hadithData?.collection || 'Sahih Bukhari'}
             </span>
           </div>
           
-          <div className="relative mb-8 pb-8 border-b border-gray-100 dark:border-primary-800/50 z-10">
-            <p dir="rtl" lang="ar" className="font-arabic text-4xl lg:text-5xl leading-tight text-charcoal dark:text-white text-center">
+          <div className="relative mb-8 pb-8 border-b border-gray-100 dark:border-white/[0.07] z-10">
+            <p dir="rtl" lang="ar" className="font-arabic text-4xl lg:text-5xl leading-tight text-charcoal dark:text-[#F0F4F2] text-center">
               {hadithData?.arabic || 'إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى'}
             </p>
           </div>
@@ -90,9 +90,9 @@ export default function DailyInspiration({ hadithData, duaData, loading }: Daily
         <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-6">
           {/* Hadith Mini Section */}
           <div>
-            <div className="bg-white dark:bg-[#0A2B20] rounded-3xl p-8 border border-gray-100 dark:border-primary-800/50 shadow-sm h-full hover:shadow-md transition-all duration-300 relative overflow-hidden group">
+            <div className="bg-white dark:bg-[#121816] rounded-3xl p-8 border border-gray-100 dark:border-white/[0.08] shadow-sm dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] h-full hover:shadow-md dark:hover:border-white/[0.14] transition-all duration-300 relative overflow-hidden group">
               <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-900/30 flex items-center justify-center text-primary-600 dark:text-primary-400">
+                <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-emerald-950/60 flex items-center justify-center text-primary-600 dark:text-emerald-400">
                   <i className="fa-solid fa-book-quran"></i>
                 </div>
                 <h3 className="font-bold text-lg text-charcoal dark:text-white">Hadith of the Day</h3>

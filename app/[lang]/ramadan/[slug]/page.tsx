@@ -11,7 +11,7 @@ import CalendarActions from '@/components/ramadan/CalendarActions';
 import { COUNTRIES, findListedCity, gmtOffset, majorCities } from '@/utils/countries';
 import { formatCoords, geocodeCity, getCityLocation, qiblaFrom } from '@/utils/geo';
 import { DEFAULT_LOCALE, hasLocale, LOCALES, localizePath } from '@/utils/i18n';
-import { CALCULATION_METHODS } from '@/utils/prayerContent';
+import { getMethodLabel } from '@/utils/prayerMethods';
 import { getMonthlyPrayerTimes, getPrayerTimes } from '@/utils/prayerServer';
 import { ramadanCycle } from '@/utils/ramadan';
 import { buildRamadanRows, fastingMinutes, longDuration, ramadanMonths, tenDaySummaries } from '@/utils/ramadanCity';
@@ -22,7 +22,6 @@ import {
 import { cityPrayerTimesPath, countryPath, fromSlug, parseRamadanCitySlug, ramadanCityPath, ramadanPath, toSlug } from '@/utils/routes';
 import { breadcrumbSchema, cityPlaceSchema, faqSchema, graph, webPageSchema } from '@/utils/schema';
 import { pageMetadata } from '@/utils/seo';
-import { DEFAULT_METHOD } from '@/utils/site';
 import { formatTime } from '@/utils/time';
 
 // /{lang}/ramadan/iftar-sehri-time-{city}
@@ -33,7 +32,6 @@ export const revalidate = 3600;
 
 type Params = Promise<{ lang: string; slug: string }>;
 
-const METHOD_NAME = CALCULATION_METHODS[DEFAULT_METHOD.method];
 const f = (t?: string) => (t ? formatTime(t.slice(0, 5), '12') : '--:--');
 
 /** City, country and coordinates for a slug; shared by metadata and page (de-duplicated per request). */
@@ -99,7 +97,7 @@ export default async function RamadanCityPage({ params }: { params: Params }) {
   const iftar = f(tm?.Maghrib);
   const times = { fajr: f(tm?.Fajr), dhuhr: f(tm?.Dhuhr), asr: f(tm?.Asr), maghrib: f(tm?.Maghrib), isha: f(tm?.Isha) };
   const fastToday = longDuration(fastingMinutes(tm?.Fajr, tm?.Maghrib));
-  const values = { city, country, cycle, sehri, iftar, times, fastToday, methodName: METHOD_NAME };
+  const values = { city, country, cycle, sehri, iftar, times, fastToday, methodName: getMethodLabel(country) };
   const faqs = ramadanCityFaqs(values);
 
   const last = rows[rows.length - 1];

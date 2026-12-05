@@ -8,15 +8,17 @@ import DailyInspiration from '@/components/home/DailyInspiration';
 import { formatTime } from '@/utils/time';
 import { fetchPrayerTimes, primePrayerCache, RateLimitError, usePrayerTimes, type PrayerQuery } from '@/utils/prayerApi';
 import { apiDate } from '@/utils/dates';
+import { CALCULATION_METHODS, getTimePartsInZone } from '@/utils/prayerMethods';
 
 interface HomeClientProps {
   initialHadith: any;
   initialDua: any;
   initialPrayerData: any;
   initialSettings: any;
+  hasGeoHeader?: boolean;
 }
 
-export default function HomeClient({ initialHadith, initialDua, initialPrayerData, initialSettings }: HomeClientProps) {
+export default function HomeClient({ initialHadith, initialDua, initialPrayerData, initialSettings, hasGeoHeader = false }: HomeClientProps) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [prayerData, setPrayerData] = useState<any>(initialPrayerData);
   const [hadithData, setHadithData] = useState<any>(initialHadith);
@@ -24,15 +26,15 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
   const [loadingPrayer, setLoadingPrayer] = useState(!initialPrayerData);
   const [loadingDaily, setLoadingDaily] = useState(!initialHadith || !initialDua);
   const [currentDate, setCurrentDate] = useState({ gregorian: '', hijri: '' });
-  const [timer, setTimer] = useState({ current: '', next: '', remaining: '', nextTime: '', isGap: false });
+  const [timer, setTimer] = useState({ current: '', next: '', remaining: '', nextTime: '', endTime: '', isGap: false });
   const [gpsLocation, setGpsLocation] = useState<string | null>(null);
   const [userSettings, setUserSettings] = useState<any>(initialSettings || {
     locationType: 'auto',
     country: 'Bangladesh',
     city: 'Dhaka',
     timeFormat: '12',
-    juristicMethod: '1',
-    calculationMethod: '1',
+    juristicMethod: '',
+    calculationMethod: '',
     tune: ''
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -44,37 +46,30 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
   useState(() => {
     if (typeof window !== 'undefined' && initialPrayerData && initialSettings) {
       primePrayerCache({
-        city: initialSettings.city,
-        country: initialSettings.country,
-        school: initialSettings.juristicMethod,
-        method: initialSettings.calculationMethod,
-        tune: initialSettings.tune || '',
+        ...(initialSettings.latitude != null && initialSettings.longitude != null
+          ? { latitude: initialSettings.latitude, longitude: initialSettings.longitude }
+          : { city: initialSettings.city, country: initialSettings.country }),
+        school: initialSettings.juristicMethod || undefined,
+        method: initialSettings.calculationMethod || undefined,
+        tune: initialSettings.tune || undefined,
       }, initialPrayerData);
     }
   });
 
-  const calculationMethods: Record<string, string> = {
-    '1': 'University of Islamic Sciences, Karachi',
-    '2': 'Islamic Society of North America (ISNA)',
-    '3': 'Muslim World League',
-    '4': 'Umm Al-Qura University, Makkah',
-    '5': 'Egyptian General Authority of Survey',
-    '7': 'Institute of Geophysics, University of Tehran',
-    '8': 'Gulf Region',
-    '9': 'Kuwait',
-    '10': 'Qatar',
-    '11': 'Majlis Ugama Islam Singapura, Singapore',
-    '12': 'Union Organization islamic de France',
-    '13': 'Diyanet İşleri Başkanlığı, Turkey',
-  };
+  const calculationMethods = CALCULATION_METHODS;
 
   // Load settings from localStorage on mount
   useEffect(() => {
-    const savedSettings = localStorage.getItem('islamic-website-settings');
-    if (savedSettings) {
-      setUserSettings(JSON.parse(savedSettings));
+    try {
+      const savedSettings = localStorage.getItem('islamic-website-settings');
+      if (savedSettings) {
+        setUserSettings(JSON.parse(savedSettings));
+      }
+    } catch (e) {
+      console.error('Error parsing saved settings:', e);
+    } finally {
+      setSettingsLoaded(true);
     }
-    setSettingsLoaded(true);
   }, []);
 
   const setCookie = (name: string, value: string, days: number) => {
@@ -93,28 +88,37 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
   useEffect(() => {
     if (!prayerData) return;
 
+    const minusOneMinute = (t: string) => {
+      const [h, m] = t.split(':').map(Number);
+      let total = h * 60 + m - 1;
+      if (total < 0) total += 24 * 60;
+      return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+    };
+
     const updateTimer = () => {
-      const now = new Date();
+      const { hour: nowH, minute: nowM, second: nowS } = getTimePartsInZone(prayerData.timezone);
+      const nowSeconds = nowH * 3600 + nowM * 60 + nowS;
       const timings = prayerData.timings;
-      
-      const prayerNames = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Sunset', 'Maghrib', 'Isha'];
-      const prayerTimes: { name: string; time: Date }[] = [];
+
+      const prayerNames = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+      const prayerTimes: { name: string; timeStr: string; seconds: number }[] = [];
 
       prayerNames.forEach(name => {
         const timeStr = timings[name];
         if (!timeStr) return;
 
         const [hours, minutes] = timeStr.split(':');
-        const prayerDate = new Date(now);
-        prayerDate.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-        prayerTimes.push({ name, time: prayerDate });
+        const seconds = parseInt(hours, 10) * 3600 + parseInt(minutes, 10) * 60;
+        prayerTimes.push({ name, timeStr, seconds });
       });
+
+      if (prayerTimes.length === 0) return;
 
       let currentIdx = -1;
       let nextIdx = 0;
 
       for (let i = 0; i < prayerTimes.length; i++) {
-        if (now >= prayerTimes[i].time) {
+        if (nowSeconds >= prayerTimes[i].seconds) {
           currentIdx = i;
         } else {
           nextIdx = i;
@@ -123,28 +127,32 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
       }
 
       let nextPrayer = prayerTimes[nextIdx];
-      if (now >= prayerTimes[prayerTimes.length - 1].time) {
-        currentIdx = 5; // Isha
+      let diffSeconds: number;
+
+      if (nowSeconds >= prayerTimes[prayerTimes.length - 1].seconds) {
+        currentIdx = prayerTimes.length - 1; // Isha
         nextIdx = 0; // Fajr
-        const tomorrowFajr = new Date(prayerTimes[0].time);
-        tomorrowFajr.setDate(tomorrowFajr.getDate() + 1);
-        nextPrayer = { name: 'Fajr', time: tomorrowFajr };
+        nextPrayer = prayerTimes[0];
+        diffSeconds = (24 * 3600 - nowSeconds) + nextPrayer.seconds;
+      } else {
+        diffSeconds = nextPrayer.seconds - nowSeconds;
       }
 
-      const diff = nextPrayer.time.getTime() - now.getTime();
-      const hours = Math.floor(diff / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+      const hours = Math.floor(diffSeconds / 3600);
+      const minutes = Math.floor((diffSeconds % 3600) / 60);
+      const seconds = diffSeconds % 60;
 
       const formattedRemaining = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-      
-      const isNonPrayer = ['Sunrise', 'Sunset'].includes(prayerNames[currentIdx]);
+      const currentName = currentIdx >= 0 ? prayerTimes[currentIdx].name : 'Isha';
+      const isNonPrayer = currentName === 'Sunrise';
+      const endRaw = currentName === 'Asr' ? (timings.Sunset || nextPrayer.timeStr) : nextPrayer.timeStr;
 
       setTimer({
-        current: prayerNames[currentIdx] || 'Isha',
+        current: currentName,
         next: nextPrayer.name,
         remaining: formattedRemaining,
-        nextTime: formatTime(nextPrayer.time.getHours().toString().padStart(2, '0') + ':' + nextPrayer.time.getMinutes().toString().padStart(2, '0'), userSettings.timeFormat),
+        nextTime: formatTime(nextPrayer.timeStr, userSettings.timeFormat),
+        endTime: isNonPrayer ? '' : formatTime(minusOneMinute(endRaw), userSettings.timeFormat),
         isGap: isNonPrayer
       });
     };
@@ -162,7 +170,7 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
       month: 'long',
       year: 'numeric'
     });
-    
+
     const hijriFormatter = new Intl.DateTimeFormat('en-u-ca-islamic', {
       day: 'numeric',
       month: 'long',
@@ -177,36 +185,83 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
 
   useEffect(() => {
     if (!settingsLoaded) return;
-    
+
     const loadPrayerTimes = async () => {
-      const method = { school: userSettings.juristicMethod, method: userSettings.calculationMethod, tune: userSettings.tune || '' };
+      const method = {
+        school: userSettings.juristicMethod || undefined,
+        method: userSettings.calculationMethod || undefined,
+        tune: userSettings.tune || undefined,
+      };
       const byCity: PrayerQuery = { city: userSettings.city, country: userSettings.country, ...method };
       let prayerQuery: PrayerQuery = byCity;
 
       setLoadingPrayer(true);
       try {
-        let usedGps = false;
+        let usedAutoLocation = false;
 
-        if (userSettings.locationType === 'auto' && "geolocation" in navigator) {
-          try {
-            const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-              navigator.geolocation.getCurrentPosition(resolve, reject, { 
-                timeout: 3000, // Reduced to 3s for snappier experience on PCs
-                enableHighAccuracy: false
+        if (userSettings.locationType === 'auto') {
+          if ("geolocation" in navigator) {
+            try {
+              const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                  timeout: 3000,
+                  enableHighAccuracy: false
+                });
               });
-            });
-            // Round to ~1 km so small GPS jitter still hits the daily cache.
+              // Round to ~1 km so small GPS jitter still hits the daily cache.
+              prayerQuery = {
+                latitude: Math.round(position.coords.latitude * 100) / 100,
+                longitude: Math.round(position.coords.longitude * 100) / 100,
+                ...method,
+              };
+              usedAutoLocation = true;
+            } catch {
+              // GPS denied/unavailable/timed out — fall through to geo headers or IP geolocation.
+            }
+          }
+
+          if (!usedAutoLocation && hasGeoHeader) {
             prayerQuery = {
-              latitude: Math.round(position.coords.latitude * 100) / 100,
-              longitude: Math.round(position.coords.longitude * 100) / 100,
+              ...(initialSettings?.latitude != null && initialSettings?.longitude != null
+                ? { latitude: initialSettings.latitude, longitude: initialSettings.longitude }
+                : { city: initialSettings.city, country: initialSettings.country }),
               ...method,
             };
-            usedGps = true;
-          } catch (geoError: any) {
-            console.warn('Geolocation failed, using default:', geoError.message);
-            // Fallback to manual settings (Dhaka by default)
+            usedAutoLocation = true;
+          }
+
+          if (!usedAutoLocation) {
+            try {
+              const cachedIp = sessionStorage.getItem('auto-ip-location');
+              let ipData = cachedIp ? JSON.parse(cachedIp) : null;
+              if (!ipData) {
+                const ipRes = await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(3000) });
+                if (ipRes.ok) {
+                  const raw = await ipRes.json();
+                  if (raw?.success && raw.latitude != null && raw.longitude != null) {
+                    ipData = {
+                      latitude: Math.round(Number(raw.latitude) * 100) / 100,
+                      longitude: Math.round(Number(raw.longitude) * 100) / 100,
+                      city: raw.city,
+                      country: raw.country,
+                    };
+                    sessionStorage.setItem('auto-ip-location', JSON.stringify(ipData));
+                  }
+                }
+              }
+              if (ipData?.latitude != null && ipData?.longitude != null) {
+                prayerQuery = { latitude: ipData.latitude, longitude: ipData.longitude, ...method };
+                if (ipData.city) setGpsLocation(`${ipData.city}${ipData.country ? `, ${ipData.country}` : ''}`);
+                usedAutoLocation = true;
+              }
+            } catch {
+              // IP geolocation unavailable — fall back to default city.
+            }
+          }
+
+          if (!usedAutoLocation) {
             prayerQuery = byCity;
-            setGpsLocation('Location not detected (using Dhaka)');
+            setGpsLocation(`Location not detected (using ${userSettings.city})`);
           }
         }
 
@@ -214,8 +269,8 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
         const json = await fetchPrayerTimes(prayerQuery);
         setPrayerData(json);
 
-        if (usedGps) {
-          setGpsLocation(`${json.city || 'Detected'}, ${json.country || 'Bangladesh'}`);
+        if (usedAutoLocation && json?.city) {
+          setGpsLocation(`${json.city}${json.country ? `, ${json.country}` : ''}`);
         }
       } catch (error) {
         // Keep showing the server-rendered times if we have them; just log.
@@ -232,7 +287,7 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
   // Fetch daily content if not provided by SSR
   useEffect(() => {
     if (initialHadith && initialDua) return;
-    
+
     const fetchDailyContent = async () => {
       setLoadingDaily(true);
       try {
@@ -263,15 +318,15 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
 
   return (
     <>
-      <SettingsModal 
-        isOpen={isSettingsOpen} 
-        onClose={() => setIsSettingsOpen(false)} 
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
         onSave={handleSettingsSave}
         currentSettings={userSettings}
         detectedLocation={gpsLocation || undefined}
       />
-      
-      <PrayerHero 
+
+      <PrayerHero
         prayerData={prayerData}
         userSettings={userSettings}
         timer={timer}
@@ -294,7 +349,7 @@ export default function HomeClient({ initialHadith, initialDua, initialPrayerDat
 
       <ResourceGrid city={prayerData?.city || userSettings.city || 'Dhaka'} />
 
-      <DailyInspiration 
+      <DailyInspiration
         hadithData={hadithData}
         duaData={duaData}
         loading={loadingDaily}

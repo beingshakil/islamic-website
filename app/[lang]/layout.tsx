@@ -1,6 +1,7 @@
 import '../globals.css';
 import { notFound } from 'next/navigation';
-import { Inter, Amiri } from 'next/font/google';
+import Script from 'next/script';
+import { Inter, Amiri, Hind_Siliguri } from 'next/font/google';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import SmoothScroll from '@/components/SmoothScroll';
@@ -11,6 +12,7 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/utils/site';
 import { graph, organizationSchema, websiteSchema } from '@/utils/schema';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const hindSiliguri = Hind_Siliguri({ weight: ['400', '500', '600', '700'], subsets: ['bengali'], variable: '--font-hind-siliguri' });
 const amiri = Amiri({ weight: ['400', '700'], subsets: ['latin'], variable: '--font-amiri' });
 
 // Site-wide defaults; each page overrides title/description/canonical via utils/seo.ts.
@@ -46,19 +48,22 @@ export default async function RootLayout({
   if (!hasLocale(lang)) notFound();
 
   return (
-    <html lang={lang} dir={LOCALES[lang].dir} className={`${inter.variable} ${amiri.variable}`} suppressHydrationWarning>
+    <html lang={lang} dir={LOCALES[lang].dir} className={`${inter.variable} ${hindSiliguri.variable} ${amiri.variable}`} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" />
         <link rel="manifest" href="/manifest.json" />
+        <Script id="theme-init" strategy="beforeInteractive">
+          {`(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();`}
+        </Script>
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Deen" />
         <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossOrigin="anonymous" referrerPolicy="no-referrer" />
       </head>
-      <body className="bg-background dark:bg-[#061C14] text-charcoal dark:text-gray-100 font-sans antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen transition-colors duration-300 relative bg-cream-gradient dark:bg-none" suppressHydrationWarning>
+      <body className="bg-background dark:bg-[#0B0F0E] text-charcoal dark:text-[#F0F4F2] font-sans antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen transition-colors duration-300 relative bg-cream-gradient dark:bg-none" suppressHydrationWarning>
         {/* Subtle background pattern overlay */}
-        <div className="fixed inset-0 pointer-events-none opacity-[0.03] bg-[url('/pattern.svg')] bg-repeat z-0 mix-blend-multiply"></div>
+        <div className="fixed inset-0 pointer-events-none opacity-[0.03] dark:opacity-[0.04] bg-[url('/pattern.svg')] bg-repeat z-0 mix-blend-multiply dark:mix-blend-screen"></div>
         <SmoothScroll />
         <JsonLd data={graph(organizationSchema(), websiteSchema(LOCALES[lang].hreflang))} />
         <div className="relative z-10 flex flex-col min-h-screen">

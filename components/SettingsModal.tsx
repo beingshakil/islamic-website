@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { COUNTRIES } from '@/utils/countries';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -9,19 +11,43 @@ interface SettingsModalProps {
   detectedLocation?: string;
 }
 
+const DEFAULT_OFFSETS: Record<string, number> = {
+  Imsak: 0, Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Sunset: 0, Isha: 0, Midnight: 0,
+};
+
 export default function SettingsModal({ isOpen, onClose, onSave, currentSettings, detectedLocation }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<'location' | 'method'>('location');
   const [locationType, setLocationType] = useState<'auto' | 'manual'>(currentSettings.locationType || 'auto');
   const [timeFormat, setTimeFormat] = useState<'12' | '24'>(currentSettings.timeFormat || '12');
-  const [juristicMethod, setJuristicMethod] = useState(currentSettings.juristicMethod || '1'); // 1 = Hanafi, 0 = Standard
-  const [calculationMethod, setCalculationMethod] = useState(currentSettings.calculationMethod || '1'); // 1 = Karachi
-  const [offsets, setOffsets] = useState<Record<string, number>>(currentSettings.offsets || {
-    Imsak: 0, Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Sunset: 0, Isha: 0, Midnight: 0
-  });
-  const [isTimeAdjustmentOn, setIsTimeAdjustmentOn] = useState(false);
+  const [juristicMethod, setJuristicMethod] = useState(currentSettings.juristicMethod ?? ''); // '' = Auto (country default)
+  const [calculationMethod, setCalculationMethod] = useState(currentSettings.calculationMethod ?? ''); // '' = Auto (country default)
+  const [offsets, setOffsets] = useState<Record<string, number>>(currentSettings.offsets || DEFAULT_OFFSETS);
+  const [isTimeAdjustmentOn, setIsTimeAdjustmentOn] = useState(Boolean(currentSettings.tune));
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setLocationType(currentSettings.locationType || 'auto');
+    setTimeFormat(currentSettings.timeFormat || '12');
+    setJuristicMethod(currentSettings.juristicMethod ?? '');
+    setCalculationMethod(currentSettings.calculationMethod ?? '');
+    setOffsets(currentSettings.offsets || DEFAULT_OFFSETS);
+    setIsTimeAdjustmentOn(Boolean(currentSettings.tune));
+    if (currentSettings.locationType === 'auto' && detectedLocation && detectedLocation.includes(', ') && !detectedLocation.startsWith('Location not detected')) {
+      const [detCity, ...rest] = detectedLocation.split(', ');
+      const detCountry = rest.join(', ');
+      if (detCountry) setSelectedCountry(detCountry);
+      if (detCity) setSelectedCity(detCity);
+    } else {
+      if (currentSettings.country) setSelectedCountry(currentSettings.country);
+      if (currentSettings.city) setSelectedCity(currentSettings.city);
+    }
+    setCountrySearch('');
+    setCitySearch('');
+  }, [isOpen, currentSettings, detectedLocation]);
 
   const getTuneString = (offs: Record<string, number>) => {
-    return `${offs.Imsak},${offs.Fajr},${offs.Sunrise},${offs.Dhuhr},${offs.Asr},${offs.Maghrib},${offs.Sunset},${offs.Isha},${offs.Midnight}`;
+    const values = [offs.Imsak, offs.Fajr, offs.Sunrise, offs.Dhuhr, offs.Asr, offs.Maghrib, offs.Sunset, offs.Isha, offs.Midnight];
+    return values.some((v) => v !== 0) ? values.join(',') : '';
   };
 
   const [isCountryOpen, setIsCountryOpen] = useState(false);
@@ -35,47 +61,60 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
   const [selectedCity, setSelectedCity] = useState(currentSettings.city || 'Dhaka');
   const [loadingLocations, setLoadingLocations] = useState(false);
 
-  // Fetch countries on mount
+  // Fetch countries only when Manual Location is open
   useEffect(() => {
+    if (!isOpen || locationType !== 'manual' || countries.length > 0) return;
     const fetchCountries = async () => {
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+        if (!apiUrl) throw new Error('Missing API URL');
 
         const res = await fetch(`${apiUrl}/locations/countries`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        setCountries(data);
-      } catch (err) {
-        console.error('Failed to fetch countries');
+        setCountries(Array.isArray(data) && data.length > 0 ? data : COUNTRIES.map((c) => c.name));
+      } catch {
+        setCountries(COUNTRIES.map((c) => c.name));
       }
     };
     fetchCountries();
-  }, []);
+  }, [isOpen, locationType, countries.length]);
 
-  // Fetch cities when country changes
+  // Fetch cities when Manual Location is open and country changes
   useEffect(() => {
-    if (!selectedCountry) return;
+    if (!isOpen || locationType !== 'manual' || !selectedCountry) return;
     const fetchCities = async () => {
       setLoadingLocations(true);
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+        if (!apiUrl) throw new Error('Missing API URL');
 
-        const res = await fetch(`${apiUrl}/locations/cities?country=${selectedCountry}`);
+        const res = await fetch(`${apiUrl}/locations/cities?country=${encodeURIComponent(selectedCountry)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        setCities(data);
-      } catch (err) {
-        console.error('Failed to fetch cities');
-        setCities([]);
+        const list = Array.isArray(data) ? data : (Array.isArray(data?.cities) ? data.cities : []);
+        setCities(list);
+        setSelectedCity((prev: string) => {
+          if (list.length === 0) return '';
+          return list.includes(prev) ? prev : list[0];
+        });
+      } catch {
+        const fallback = COUNTRIES.find((c) => c.name.toLowerCase() === selectedCountry.toLowerCase());
+        const list = fallback ? [fallback.city] : [];
+        setCities(list);
+        if (list.length > 0) setSelectedCity(list[0]);
       } finally {
         setLoadingLocations(false);
       }
     };
     fetchCities();
-  }, [selectedCountry]);
+  }, [isOpen, locationType, selectedCountry]);
 
   const filteredCountries = countries.filter(c => c.toLowerCase().includes(countrySearch.toLowerCase()));
   const filteredCities = cities.filter(c => c.toLowerCase().includes(citySearch.toLowerCase()));
 
   const handleSave = () => {
+    const effectiveOffsets = isTimeAdjustmentOn ? offsets : DEFAULT_OFFSETS;
     onSave({
       locationType,
       country: selectedCountry,
@@ -83,44 +122,52 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
       timeFormat,
       juristicMethod,
       calculationMethod,
-      offsets,
-      tune: getTuneString(offsets)
+      offsets: effectiveOffsets,
+      tune: isTimeAdjustmentOn ? getTuneString(offsets) : ''
     });
     onClose();
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div 
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300"
-      onClick={onClose}
-    >
-      <div 
-        className="bg-white dark:bg-gray-900 w-full max-w-3xl rounded-[32px] flex flex-col md:flex-row min-h-[500px] border border-transparent dark:border-gray-800 transition-colors duration-300 shadow-2xl relative"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="bg-white dark:bg-[#121816] w-full max-w-3xl rounded-[32px] flex flex-col md:flex-row min-h-[500px] border border-transparent dark:border-white/[0.08] transition-colors duration-300 shadow-2xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
         
         {/* Sidebar */}
-        <div className="w-full md:w-64 bg-[#f8f9f8] dark:bg-gray-950 border-r border-gray-100 dark:border-gray-800 p-6 flex flex-col rounded-t-[32px] md:rounded-l-[32px] md:rounded-tr-none z-10 relative">
+        <div className="w-full md:w-64 bg-[#f8f9f8] dark:bg-[#0E1412] border-r border-gray-100 dark:border-white/[0.07] p-6 flex flex-col rounded-t-[32px] md:rounded-l-[32px] md:rounded-tr-none z-10 relative">
           <div className="flex items-center gap-3 mb-8">
-            <div className="w-8 h-8 rounded-lg bg-gray-200 dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-400">
+            <div className="w-8 h-8 rounded-lg bg-gray-200 dark:bg-[#17201D] flex items-center justify-center text-gray-600 dark:text-[#9CAE9E]">
               <i className="fa-solid fa-gear text-sm"></i>
             </div>
-            <h2 className="font-bold text-gray-800 dark:text-white">Prayer Settings</h2>
+            <h2 className="font-bold text-gray-800 dark:text-[#F0F4F2]">Prayer Settings</h2>
           </div>
 
           <nav className="space-y-2 flex-grow">
             <button 
               onClick={() => setActiveTab('location')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activeTab === 'location' ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activeTab === 'location' ? 'bg-primary-50 dark:bg-emerald-950/60 text-primary-600 dark:text-emerald-300' : 'text-gray-500 dark:text-[#9CAE9E] hover:bg-gray-100 dark:hover:bg-[#17201D]'}`}
             >
               <i className="fa-solid fa-location-dot"></i>
               Set Location
             </button>
             <button 
               onClick={() => setActiveTab('method')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activeTab === 'method' ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activeTab === 'method' ? 'bg-primary-50 dark:bg-emerald-950/60 text-primary-600 dark:text-emerald-300' : 'text-gray-500 dark:text-[#9CAE9E] hover:bg-gray-100 dark:hover:bg-[#17201D]'}`}
             >
               <i className="fa-solid fa-stopwatch"></i>
               Time Method
@@ -129,7 +176,7 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
         </div>
 
         {/* Content Area */}
-        <div className="flex-grow flex flex-col p-8 md:p-10 relative bg-white dark:bg-gray-900 rounded-b-[32px] md:rounded-r-[32px] md:rounded-bl-none z-0">
+        <div className="flex-grow flex flex-col p-8 md:p-10 relative bg-white dark:bg-[#121816] rounded-b-[32px] md:rounded-r-[32px] md:rounded-bl-none z-0">
           <h3 className="text-xl font-bold text-gray-900 dark:text-white text-center mb-8">
             {activeTab === 'location' ? 'Set Location' : 'Time Method'}
           </h3>
@@ -200,7 +247,14 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
                               {filteredCountries.map(country => (
                                 <li 
                                   key={country}
-                                  onClick={() => { setSelectedCountry(country); setIsCountryOpen(false); }}
+                                  onClick={() => {
+                                    if (country !== selectedCountry) {
+                                      setSelectedCountry(country);
+                                      setSelectedCity('');
+                                      setCitySearch('');
+                                    }
+                                    setIsCountryOpen(false);
+                                  }}
                                   className={`px-4 py-2.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 ${selectedCountry === country ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 font-bold' : 'text-gray-700 dark:text-gray-300'}`}
                                 >
                                   {country}
@@ -220,7 +274,7 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
                           onClick={() => { setIsCityOpen(!isCityOpen); setIsCountryOpen(false); }}
                           className={`w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm text-gray-800 dark:text-gray-200 flex justify-between items-center focus:outline-none focus:ring-2 focus:ring-primary-500 ${loadingLocations ? 'opacity-50' : ''}`}
                         >
-                          <span>{loadingLocations ? 'Loading cities...' : selectedCity}</span>
+                          <span>{loadingLocations ? 'Loading cities...' : (selectedCity || 'Select a city')}</span>
                           <i className={`fa-solid fa-chevron-down text-gray-400 transition-transform ${isCityOpen ? 'rotate-180' : ''}`}></i>
                         </button>
 
@@ -270,6 +324,7 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
                       onChange={(e) => setJuristicMethod(e.target.value)}
                       className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-500 appearance-none"
                     >
+                      <option value="">Auto (Based on Country)</option>
                       <option value="0">Standard (Shafi, Maliki, Hambali)</option>
                       <option value="1">Hanafi</option>
                     </select>
@@ -285,6 +340,7 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
                       onChange={(e) => setCalculationMethod(e.target.value)}
                       className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-500 appearance-none"
                     >
+                      <option value="">Auto (Based on Country)</option>
                       <option value="1">University of Islamic Sciences, Karachi</option>
                       <option value="2">Islamic Society of North America (ISNA)</option>
                       <option value="3">Muslim World League</option>
@@ -304,8 +360,14 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
 
                 <div className="space-y-4">
                   <div className="flex items-center justify-between py-2">
-                    <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Time Adjustment</span>
+                    <div>
+                      <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Time Adjustment</span>
+                      <span className="ml-2 text-xs text-gray-400 dark:text-gray-500">
+                        {isTimeAdjustmentOn ? 'Manual' : 'Auto (0 min)'}
+                      </span>
+                    </div>
                     <button 
+                      type="button"
                       onClick={() => setIsTimeAdjustmentOn(!isTimeAdjustmentOn)}
                       className={`w-11 h-6 rounded-full relative transition-colors ${isTimeAdjustmentOn ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700'}`}
                     >
@@ -377,7 +439,9 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
           </div>
         </div>
 
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

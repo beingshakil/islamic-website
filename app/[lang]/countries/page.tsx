@@ -42,17 +42,17 @@ export default async function CountriesPage({ params }: { params: Promise<{ lang
   );
 
   return (
-    <div className="bg-background dark:bg-[#061C14] min-h-screen transition-colors duration-300">
+    <div className="bg-background dark:bg-[#0B0F0E] min-h-screen transition-colors duration-300">
       <JsonLd data={schema} />
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-16">
         <CountryGrid countries={countries} />
       </section>
 
       <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
-        <h2 className="text-2xl font-bold text-charcoal dark:text-white tracking-tight mb-4">
+        <h2 className="text-xl sm:text-2xl font-bold text-charcoal dark:text-[#F0F4F2] tracking-tight mb-4">
           Accurate Salah Times Wherever You Are
         </h2>
-        <div className="space-y-4 text-base text-charcoal dark:text-gray-300 leading-relaxed">
+        <div className="space-y-4 text-sm sm:text-base text-charcoal dark:text-[#9CAE9E] leading-relaxed">
           <p>
             Prayer times depend on the position of the sun, so Fajr, Dhuhr, Asr, Maghrib and Isha begin at different times in every
             city and change a little each day. Choose your country above to open today&apos;s namaz timetable for its main city, then

@@ -76,5 +76,12 @@ export const INDEXABLE_STATIC_ROUTES: {
   { path: '/', name: 'Prayer Times Today', summary: "Today's prayer times for the visitor's city with a live countdown to the next prayer.", priority: 1, changeFrequency: 'daily' },
   { path: '/calendar', name: 'Islamic Calendar', summary: 'Hijri calendar for the current Islamic year with Gregorian dates for every day, moon-sighting adjustment by country, and Ramadan/Eid dates.', priority: 0.9, changeFrequency: 'daily' },
   { path: '/ramadan', name: 'Ramadan', summary: 'Countdown to Ramadan, expected first fast by country, today’s sehri and iftar times, key dates (Shab-e-Barat, last ten nights, Eid ul-Fitr), iftar dua and Ramadan hadith.', priority: 0.9, changeFrequency: 'daily' },
+  { path: '/prayer-times', name: 'Prayer Times', summary: 'Prayer times hub: today’s times for your location and links to monthly and yearly timetables.', priority: 0.9, changeFrequency: 'daily' },
+  { path: '/prayer-times/monthly', name: 'Monthly Prayer Timetable', summary: 'Month-long prayer timetable for a city, printable.', priority: 0.8, changeFrequency: 'weekly' },
+  { path: '/prayer-times/yearly', name: 'Yearly Prayer Schedule', summary: 'Full-year prayer schedule for a city, printable.', priority: 0.7, changeFrequency: 'monthly' },
+  { path: '/quran', name: 'Al-Quran', summary: 'Read the Quran with Arabic text, translations and tafsir.', priority: 0.8, changeFrequency: 'monthly' },
+  { path: '/hadith', name: 'Hadith', summary: 'Hadith collections with Arabic text and translation.', priority: 0.8, changeFrequency: 'monthly' },
+  { path: '/duas', name: 'Dua Collection', summary: 'Everyday duas with Arabic, transliteration and meaning.', priority: 0.8, changeFrequency: 'monthly' },
+  { path: '/tools/99-names', name: '99 Names of Allah', summary: 'Asma ul Husna: the 99 names of Allah with meanings.', priority: 0.7, changeFrequency: 'monthly' },
   { path: '/countries', name: 'Prayer Times by Country', summary: 'Directory of countries with their time zones; each links to that country\'s prayer timetable.', priority: 0.9, changeFrequency: 'weekly' },
 ];

@@ -13,7 +13,6 @@ import {
 } from '@/utils/ramadanContent';
 import { calendarPath, cityPrayerTimesPath, islamicDatePath, ramadanCityPath, toSlug } from '@/utils/routes';
 import { formatTime } from '@/utils/time';
-import { DEFAULT_METHOD } from '@/utils/site';
 
 export interface RamadanSettings {
   city: string;
@@ -108,9 +107,9 @@ export default function RamadanClient({ initialSettings, initialData }: RamadanC
   const timeFormat = settings.timeFormat || '12';
   const { data: prayerData, loading } = usePrayerTimes(
     settingsLoaded
-      ? { city, country, school: settings.juristicMethod ?? '1', method: settings.calculationMethod ?? '1', tune: settings.tune || '' }
+      ? { city, country, school: settings.juristicMethod || undefined, method: settings.calculationMethod || undefined, tune: settings.tune || undefined }
       : null,
-    initialData ? { query: { city: initialSettings.city, country: initialSettings.country, ...DEFAULT_METHOD }, data: initialData } : null
+    initialData ? { query: { city: initialSettings.city, country: initialSettings.country }, data: initialData } : null
   );
 
   const place = placeOf(country, prayerData?.timezone);

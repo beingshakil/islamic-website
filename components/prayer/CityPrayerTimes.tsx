@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import Link, { useLocale } from '@/components/LocaleLink';
 import HijriDateLink from '@/components/HijriDateLink';
 import DateSwitcher from '@/components/DateSwitcher';
@@ -12,8 +13,8 @@ import { usePrayerTimes } from '@/utils/prayerApi';
 import CityPrayerInsights from '@/components/prayer/CityPrayerInsights';
 import PrayerSchedule from '@/components/prayer/PrayerSchedule';
 import { cityPrayerTimesPath, fromSlug, toSlug } from '@/utils/routes';
-import { CALCULATION_METHODS, cityFaqs } from '@/utils/prayerContent';
-import { DEFAULT_METHOD } from '@/utils/site';
+import { cityFaqs } from '@/utils/prayerContent';
+import { getJuristicLabel, getMethodLabel } from '@/utils/prayerMethods';
 import { findCountryBySlug } from '@/utils/countries';
 import { islamicDate } from '@/utils/hijri';
 import type { CityLocation } from '@/utils/geo';
@@ -21,7 +22,7 @@ import type { CityLocation } from '@/utils/geo';
 interface CityPrayerTimesProps {
   country: string; // slug, e.g. "bangladesh"
   city: string;    // slug, e.g. "dhaka"
-  /** Server-fetched times (default method), so they are in the initial HTML. */
+  /** Server-fetched times (country default method), so they are in the initial HTML. */
   initialData?: any;
   /** Server-fetched coordinates and time zone of the city (null if unknown). */
   location?: CityLocation | null;
@@ -39,8 +40,8 @@ export default function CityPrayerTimes({ country, city, initialData, location }
     country: countryName,
     city: cityName,
     timeFormat: '12',
-    juristicMethod: '1',
-    calculationMethod: '1',
+    juristicMethod: '',
+    calculationMethod: '',
     tune: ''
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -69,18 +70,25 @@ export default function CityPrayerTimes({ country, city, initialData, location }
     }
   };
 
-  const baseQuery = { city: cityName, country: countryName, school: userSettings.juristicMethod, method: userSettings.calculationMethod, tune: userSettings.tune || '' };
+  // No method unless the visitor chose one: the API then uses the country's default.
+  const baseQuery = {
+    city: cityName,
+    country: countryName,
+    school: userSettings.juristicMethod || undefined,
+    method: userSettings.calculationMethod || undefined,
+    tune: userSettings.tune || undefined,
+  };
   const { data: prayerData, loading, error, retryIn, retry } = usePrayerTimes(
     settingsLoaded ? baseQuery : null,
-    initialData ? { query: { city: cityName, country: countryName, ...DEFAULT_METHOD }, data: initialData } : null
+    initialData ? { query: { city: cityName, country: countryName }, data: initialData } : null
   );
   const day = usePrayerTimes(settingsLoaded && selectedIso ? { ...baseQuery, date: apiDate(selectedIso) } : null);
   const shown = selectedIso
     ? { data: day.data, loading: day.loading, error: day.error, retryIn: day.retryIn, retry: day.retry }
     : { data: prayerData, loading, error, retryIn, retry };
 
-  const methodName = CALCULATION_METHODS[userSettings.calculationMethod] || 'Karachi';
-  const juristicName = userSettings.juristicMethod === '1' ? 'Hanafi' : 'Standard (Shafi, Maliki, Hambali)';
+  const methodName = getMethodLabel(countryName, userSettings.calculationMethod);
+  const juristicName = getJuristicLabel(countryName, userSettings.juristicMethod);
   const faqs = cityFaqs({ city: cityName, timings: prayerData?.timings, timeFormat: userSettings.timeFormat });
 
   // Values for the "Today's Islamic Prayer Times" summary.
@@ -94,8 +102,9 @@ export default function CityPrayerTimes({ country, city, initialData, location }
     ? new Date(Date.UTC(yyyy, mm - 1, dd)).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
     : undefined;
 
+
   return (
-    <div className="bg-background dark:bg-[#061C14] min-h-screen pb-20 transition-colors duration-300">
+    <div className="bg-background dark:bg-[#0B0F0E] min-h-screen pb-20 transition-colors duration-300">
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
@@ -104,39 +113,64 @@ export default function CityPrayerTimes({ country, city, initialData, location }
       />
 
       {/* 1. HEADER */}
-      <section className="bg-white dark:bg-[#0A2B20] pt-12 pb-20 text-center border-b border-gray-100 dark:border-primary-900 shadow-[0_4px_20px_rgb(0,0,0,0.02)] relative overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-full bg-gradient-to-b from-primary-50/50 to-transparent pointer-events-none"></div>
+      <section className="relative overflow-hidden bg-gradient-to-b from-primary-50/70 via-white to-white dark:from-[#0E1E19] dark:via-[#0D1412] dark:to-[#0B0F0E] pt-10 sm:pt-14 pb-20 sm:pb-24 text-center border-b border-gray-100 dark:border-white/[0.06]">
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full text-primary-700 dark:text-emerald-300 opacity-[0.035] dark:opacity-[0.045] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_80%)]"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <pattern id="city-grid" width="64" height="64" patternUnits="userSpaceOnUse">
+              <path d="M32 4 L60 32 L32 60 L4 32 Z" fill="none" stroke="currentColor" strokeWidth="1" />
+              <circle cx="32" cy="32" r="6" fill="none" stroke="currentColor" strokeWidth="0.8" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#city-grid)" />
+        </svg>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           {/* Breadcrumbs */}
-          <nav aria-label="Breadcrumb" className="flex items-center justify-center gap-2 text-sm text-softgray dark:text-gray-400 font-medium mb-6">
-            <Link href="/" className="hover:text-primary-700 dark:hover:text-primary-300 transition-colors">Home</Link>
-            <i className="fa-solid fa-chevron-right text-[10px] text-primary-300 dark:text-primary-600"></i>
-            <Link href="/countries" className="hover:text-primary-700 dark:hover:text-primary-300 transition-colors">Countries</Link>
-            <i className="fa-solid fa-chevron-right text-[10px] text-primary-300 dark:text-primary-600"></i>
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-softgray dark:text-[#9CAE9E] font-medium mb-6">
+            <Link href="/" className="hover:text-primary-700 dark:hover:text-emerald-300 transition-colors">Home</Link>
+            <i className="fa-solid fa-chevron-right text-[10px] opacity-50"></i>
+            <Link href="/countries" className="hover:text-primary-700 dark:hover:text-emerald-300 transition-colors">Countries</Link>
+            <i className="fa-solid fa-chevron-right text-[10px] opacity-50"></i>
             <span>{countryName}</span>
-            <i className="fa-solid fa-chevron-right text-[10px] text-primary-300 dark:text-primary-600"></i>
-            <span className="text-charcoal dark:text-white font-bold">{cityName}</span>
+            <i className="fa-solid fa-chevron-right text-[10px] opacity-50"></i>
+            <span className="text-charcoal dark:text-[#F0F4F2] font-bold">{cityName}</span>
           </nav>
 
-          <div className="w-14 h-14 mx-auto bg-primary-50 dark:bg-primary-900/30 rounded-full flex items-center justify-center text-accent mb-6 shadow-sm">
-            <i className="fa-solid fa-mosque text-2xl"></i>
-          </div>
-          <h1 className="text-4xl md:text-5xl font-bold text-charcoal dark:text-white mb-4 tracking-tight">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="w-14 h-14 mx-auto bg-white dark:bg-[#17201D] border border-primary-100 dark:border-white/[0.08] rounded-2xl flex items-center justify-center text-accent mb-5 shadow-sm"
+          >
+            <i className="fa-solid fa-mosque text-2xl animate-[sky-float_6s_ease-in-out_infinite]"></i>
+          </motion.div>
+
+          <motion.h1
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="text-3xl sm:text-4xl md:text-5xl font-bold text-charcoal dark:text-[#F0F4F2] mb-4 tracking-tight"
+          >
             Prayer Times in {cityName} Today
-          </h1>
-          <p className="text-softgray dark:text-gray-400 text-base md:text-lg mb-8 max-w-2xl mx-auto">
-            Today&apos;s Fajr, Dhuhr, Asr, Maghrib and Isha times for {cityName}, {countryName} based on the <span className="text-primary-700 dark:text-primary-400 font-bold">{juristicName}</span> juristic method and <span className="text-primary-700 dark:text-primary-400 font-bold">{methodName}</span> calculation.
+          </motion.h1>
+          <p className="text-softgray dark:text-[#9CAE9E] text-sm sm:text-base md:text-lg mb-7 max-w-2xl mx-auto leading-relaxed">
+            Today&apos;s Fajr, Dhuhr, Asr, Maghrib and Isha times for {cityName}, {countryName} based on the{' '}
+            <span className="text-primary-700 dark:text-emerald-300 font-semibold">{juristicName}</span> juristic method and{' '}
+            <span className="text-primary-700 dark:text-emerald-300 font-semibold">{methodName}</span> calculation.
           </p>
 
-          <div className="inline-flex flex-wrap items-center justify-center gap-3 text-sm text-softgray dark:text-gray-400 font-semibold bg-gray-50/80 dark:bg-[#061C14]/50 px-6 py-2.5 rounded-full border border-gray-100 dark:border-primary-900">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 text-xs sm:text-sm text-softgray dark:text-[#9CAE9E] font-semibold bg-white/90 dark:bg-[#121816]/90 backdrop-blur-md px-5 py-2.5 rounded-full border border-gray-200/80 dark:border-white/[0.08] shadow-sm">
             <button
               onClick={() => setIsSettingsOpen(true)}
-              className="flex items-center gap-2 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+              className="flex items-center gap-2 hover:text-primary-700 dark:hover:text-emerald-300 transition-colors"
               title="Change location or calculation method"
             >
-              <i className="fa-solid fa-location-dot text-primary-500"></i> {cityName}, {countryName}
-              <i className="fa-solid fa-pen-to-square text-[11px]"></i>
+              <i className="fa-solid fa-location-dot text-primary-500 dark:text-emerald-400"></i> {cityName}, {countryName}
+              <i className="fa-solid fa-pen-to-square text-[11px] opacity-70"></i>
             </button>
             <span className="text-gray-300 dark:text-primary-800">|</span>
             <DateSwitcher country={countryName} value={selectedIso} onChange={setSelectedIso} timezone={timezone} />
@@ -149,14 +183,19 @@ export default function CityPrayerTimes({ country, city, initialData, location }
       </section>
 
       {/* 2. SCHEDULE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 relative z-20">
-        <div className="bg-white dark:bg-[#0A2B20] rounded-[24px] shadow-[0_8px_30px_rgb(0,0,0,0.06)] dark:shadow-none border border-gray-100/50 dark:border-primary-800/50 overflow-hidden mb-8">
-          <div className="flex items-center justify-between px-8 py-5 border-b border-gray-100 dark:border-primary-800/50">
-            <h2 className="flex items-center gap-3 text-primary-700 dark:text-primary-400 font-bold text-base">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 relative z-20">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="bg-white/95 dark:bg-[#121816]/95 backdrop-blur-xl rounded-3xl shadow-[0_14px_40px_rgba(0,0,0,0.07),inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[0_16px_44px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden mb-7"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-8 py-4 sm:py-5 border-b border-black/[0.05] dark:border-white/[0.07]">
+            <h2 className="flex items-center gap-3 text-primary-700 dark:text-[#F0F4F2] font-bold text-sm sm:text-base">
               <span className="w-1.5 h-5 bg-accent rounded-full" aria-hidden="true"></span>
               {selectedIso ? `Prayer Schedule in ${cityName} · ${shortDate(selectedIso)}` : <>Today&apos;s Prayer Schedule in {cityName}</>}
             </h2>
-            <span suppressHydrationWarning className="text-sm text-softgray dark:text-gray-400 font-semibold bg-gray-50 dark:bg-[#061C14] px-3 py-1 rounded-lg border border-gray-100 dark:border-primary-900">
+            <span suppressHydrationWarning className="text-xs sm:text-sm text-softgray dark:text-[#9CAE9E] font-semibold bg-gray-50 dark:bg-[#17201D] px-3 py-1 rounded-lg border border-gray-100 dark:border-white/[0.08]">
               {weekday(selectedIso ?? todayIsoIn(timezone))}
             </span>
           </div>
@@ -173,7 +212,7 @@ export default function CityPrayerTimes({ country, city, initialData, location }
               live={!selectedIso}
             />
           )}
-        </div>
+        </motion.div>
       </section>
 
       {/* 3. FAQ + TODAY'S SUMMARY (per-city values in bold) */}
